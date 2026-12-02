@@ -1372,6 +1372,9 @@ if GlobalSys:CommandLineCheck("-novr") then
             else
                 if is_on_map_or_later("a2_pistol") then
                     SendToConsole("give weapon_physcannon")
+                elseif GetMapName() == "a2_quarantine_entrance" and
+                    not Entities:FindByClassname(nil, "weapon_physcannon") then
+                    SendToConsole("give weapon_physcannon")
                 end
 
                 ent = Entities:FindByClassname(nil, "info_hlvr_toner_port")
