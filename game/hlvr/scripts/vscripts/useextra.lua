@@ -1443,14 +1443,17 @@ elseif vlua.find(class, "item_hlvr_crafting_currency_") then
     end
     StartSoundEventFromPosition("Inventory.BackpackGrabItemResin", player:EyePosition())
 
-    -- Show resin count
-    player:SetThink(function()
-        local t = {}
-        player:GatherCriteria(t)
-        local ent = Entities:FindByName(nil, "text_resin")
-        DoEntFireByInstanceHandle(ent, "SetText", "Resin: " .. t.current_crafting_currency, 0, nil, nil)
-        DoEntFireByInstanceHandle(ent, "Display", "", 0, nil, nil)
-    end, "", 0.02)
+    if not GlobalSys:CommandLineCheck("-novr-polymer-hud") or
+       Convars:GetInt("hlvr_spectator_hud_size") == 0 then
+        -- Show resin count
+        player:SetThink(function()
+            local t = {}
+            player:GatherCriteria(t)
+            local ent = Entities:FindByName(nil, "text_resin")
+            DoEntFireByInstanceHandle(ent, "SetText", "Resin: " .. t.current_crafting_currency, 0, nil, nil)
+            DoEntFireByInstanceHandle(ent, "Display", "", 0, nil, nil)
+        end, "", 0.02)
+    end
 
     thisEntity:Kill()
 elseif class == "item_hlvr_clip_energygun" or class == "item_hlvr_clip_generic_pistol" then
