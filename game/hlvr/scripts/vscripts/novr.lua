@@ -1255,7 +1255,13 @@ if GlobalSys:CommandLineCheck("-novr") then
             SendToConsole("hl2_normspeed 140")
             SendToConsole("r_drawviewmodel 0")
             SendToConsole("sv_infinite_aux_power 1")
-            SendToConsole("cc_spectator_only 1")
+            if STEAM_DECK then
+                -- Keep the flat captions and move the in-world panel out of view.
+                SendToConsole("cc_spectator_only 0")
+                SendToConsole("cc_vr_vertical_offset -1000")
+            else
+                SendToConsole("cc_spectator_only 1")
+            end
             SendToConsole("sv_gameinstructor_disable 1")
             SendToConsole("hud_draw_fixed_reticle 0")
             SendToConsole("hud_reticle_minalpha 255")
