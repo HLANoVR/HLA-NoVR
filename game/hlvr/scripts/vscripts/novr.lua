@@ -1332,7 +1332,10 @@ if GlobalSys:CommandLineCheck("-novr") then
             -- Viewmodel adjustments
             SendToConsole("r_nearz 1.0")
 
-            if Entities:FindByClassname(nil, "prop_hmd_avatar") then
+            -- Fake VR creates the HMD avatar in NoVR too. NoVR saves carry
+            -- the precache entity spawned by this script.
+            if Entities:FindByClassname(nil, "prop_hmd_avatar") and
+                not Entities:FindByName(nil, "novr_precachemodels") then
                 ent = SpawnEntityFromTableSynchronous("env_message", {["message"]="VR_SAVE_NOT_SUPPORTED"})
                 DoEntFireByInstanceHandle(ent, "ShowMessage", "", 0, nil, nil)
                 SendToConsole("snd_sos_start_soundevent Instructor.StartLesson")
