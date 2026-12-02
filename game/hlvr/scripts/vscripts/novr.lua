@@ -875,6 +875,79 @@ if GlobalSys:CommandLineCheck("-novr") then
         end
     end, "", 0)
 
+
+    -- Collect loose ammo and resin before native Use can pull it away.
+    local supplyClasses = {
+        item_hlvr_crafting_currency_small = true,
+        item_hlvr_crafting_currency_large = true,
+        item_hlvr_clip_energygun = true,
+        item_hlvr_clip_generic_pistol = true,
+        item_hlvr_clip_energygun_multiple = true,
+        item_hlvr_clip_generic_pistol_multiple = true,
+        item_hlvr_clip_shotgun_multiple = true,
+        item_hlvr_clip_shotgun_single = true,
+        item_hlvr_clip_rapidfire = true
+    }
+
+    local function canCollectSupply(ent)
+        if not ent then return false end
+        local class = ent:GetClassname()
+        -- This magazine is held by a scripted barnacle until its release.
+        return supplyClasses[class] and not ent:GetMoveParent() and
+            ent:GetName() ~= "base_dropdown_barnacle_2_ammo" and
+            ((class ~= "item_hlvr_clip_energygun_multiple" and
+              class ~= "item_hlvr_clip_generic_pistol_multiple") or ent:Attribute_GetIntValue("used", 0) == 0)
+    end
+
+    local function findSupplyInReach(player)
+        local reach = 80
+        local start = player:EyePosition()
+        local trace = {
+            startpos = start,
+            endpos = start + RotatePosition(Vector(0, 0, 0), player:GetAngles(), Vector(reach, 0, 0)),
+            ignore = player,
+            mask = -1
+        }
+        TraceLine(trace)
+        local target = trace.enthit
+        if canCollectSupply(target) then return target end
+        -- Keep a direct hit on any other entity available to the normal Use path.
+        if target and target:GetClassname() ~= "worldent" then return nil end
+
+        -- Give small items on the floor a narrow margin around the reticle.
+        local eye = trace.startpos
+        local aim = (trace.endpos - eye) * (1 / reach)
+        local best, bestOffset = nil, 8 * 8
+        for _, ent in pairs(Entities:FindAllInSphere(trace.pos or trace.endpos, 16)) do
+            if canCollectSupply(ent) then
+                local center = ent:GetCenter()
+                local delta = center - eye
+                local depth = delta.x * aim.x + delta.y * aim.y + delta.z * aim.z
+                local offset = VectorDistanceSq(center, eye + aim * depth)
+                if depth > 0 and VectorDistanceSq(center, eye) <= reach * reach and offset < bestOffset then
+                    local sight = {startpos = eye, endpos = center, ignore = player, mask = -1}
+                    TraceLine(sight)
+                    if sight.enthit == ent then
+                        best, bestOffset = ent, offset
+                    end
+                end
+            end
+        end
+        return best
+    end
+
+    Convars:RegisterCommand("novr_collect_or_use", function()
+        local player = Entities:GetLocalPlayer()
+        if not player or player:GetHealth() <= 0 then return end
+        local supply = findSupplyInReach(player)
+        if supply then
+            -- Run NoVR's pickup handler before native Use can pull or drop the item.
+            DoEntFireByInstanceHandle(supply, "RunScriptFile", "useextra", 0, player, player)
+        else
+            SendToConsole("+use;useextra")
+        end
+    end, "", 0)
+
     Convars:RegisterCommand("useextra", function()
         local player = Entities:GetLocalPlayer()
 
@@ -1222,7 +1295,7 @@ if GlobalSys:CommandLineCheck("-novr") then
                 SendToConsole("alias -leftfixed \"-iv_left;unstuck\"")
                 SendToConsole("alias +rightfixed +iv_right")
                 SendToConsole("alias -rightfixed \"-iv_right;unstuck\"")
-                SendToConsole("alias +useextra \"+use;useextra\"")
+                SendToConsole("alias +useextra novr_collect_or_use")
                 SendToConsole("alias -useextra \"-use;useextra_release\"")
                 SendToConsole("-covermouth")
             end, "SetGameUIState", 0.2)
