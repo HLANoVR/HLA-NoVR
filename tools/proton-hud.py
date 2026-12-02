@@ -33,6 +33,17 @@ import subprocess
 import sys
 import time
 
+# The pistol and both shotgun firing paths ask the player for a VR-hand
+# position at +0xa88. In NoVR that can return the map origin. Use the same
+# eye-position method (+0x5a0) that the diagnostic shot uses.
+WEAPON_SERVER_HASH = "d42176738b96e66a6a233dd0dc4d35f421cbe7de37c30e0db25339165f38d082"
+WEAPON_SHOT_ORIGINAL = bytes.fromhex("ff 90 88 0a 00 00")
+WEAPON_SHOT_EYE = bytes.fromhex("ff 90 a0 05 00 00")
+WEAPON_ORIGIN_PATCHES = tuple(
+    (offset, WEAPON_SHOT_ORIGINAL, WEAPON_SHOT_EYE)
+    for offset in (0xa27516, 0x854551, 0x854a17)
+)
+
 HUD_CLIENT_HASH = "304140d1f858a5c9ac6dc991df1b65c8d2d2460e9eeb4d31a4ed4c04e2fcea46"
 HUD_PATCHES = (
     # Route missing VR hands and unresolved gloves to the status update.
@@ -164,21 +175,30 @@ def fix_novr_process(proc, module, identity, patches):
 
 
 def launch(game_dir, command):
-    module = game_dir / "game/hlvr/bin/win64/client.dll"
-    identity = None
-    if "-novr" in command:
-        try:
-            with module.open("rb") as file:
-                info = os.fstat(file.fileno())
-                if hashlib.sha256(file.read()).hexdigest() == HUD_CLIENT_HASH:
-                    identity = (os.major(info.st_dev), os.minor(info.st_dev), info.st_ino)
-        except OSError:
-            pass
-        if identity is None:
-            print("[HLA-NoVR] Gameplay HUD fix unavailable for this Alyx build", file=sys.stderr, flush=True)
-    if identity is None:
+    if "-novr" not in command:
         os.execvpe(command[0], command, os.environ)
 
+    modules = game_dir / "game/hlvr/bin/win64"
+    fixes = (
+        ("weapon origins", modules / "server.dll", WEAPON_SERVER_HASH, WEAPON_ORIGIN_PATCHES),
+        ("gameplay HUD", modules / "client.dll", HUD_CLIENT_HASH, HUD_PATCHES),
+    )
+    pending = {}
+    for label, module, expected, patches in fixes:
+        try:
+            with module.open("rb") as file:
+                file_stat = os.fstat(file.fileno())
+                identity = (os.major(file_stat.st_dev), os.minor(file_stat.st_dev), file_stat.st_ino)
+                digest = hashlib.sha256(file.read()).hexdigest()
+        except OSError:
+            continue
+        if digest == expected:
+            pending[label] = (module, identity, patches)
+    if not pending:
+        os.execvpe(command[0], command, os.environ)
+
+    if "gameplay HUD" in pending:
+        command = [*command, "-novr-polymer-hud"]
     child = subprocess.Popen(command)
 
     def forward(signum, _frame):
@@ -188,20 +208,25 @@ def launch(game_dir, command):
     for sig in (signal.SIGINT, signal.SIGTERM):
         signal.signal(sig, forward)
 
-    deadline = time.monotonic() + 60
-    while child.poll() is None and time.monotonic() < deadline:
+    # UMU can spend over a minute refreshing the Wine prefix before Alyx starts.
+    deadline = time.monotonic() + 180
+    while pending and child.poll() is None and time.monotonic() < deadline:
         for proc in launcher_processes(child.pid):
-            try:
-                applied = fix_novr_process(proc, module, identity, HUD_PATCHES)
-            except OSError:
-                continue
-            if applied:
-                print("[HLA-NoVR] Gameplay HUD fix applied", file=sys.stderr, flush=True)
-                status = child.wait()
-                return status if status >= 0 else 128 - status
-        time.sleep(0.1)
+            for label, (module, identity, patches) in list(pending.items()):
+                try:
+                    applied = fix_novr_process(proc, module, identity, patches)
+                except OSError:
+                    continue
+                if applied:
+                    print(f"[HLA-NoVR] {label} fix applied", file=sys.stderr, flush=True)
+                    del pending[label]
+            if not pending:
+                break
+        if pending:
+            time.sleep(0.1)
     if child.poll() is None:
-        print("[HLA-NoVR] Could not apply the gameplay HUD fix", file=sys.stderr, flush=True)
+        for label in pending:
+            print(f"[HLA-NoVR] Could not apply the {label} fix", file=sys.stderr, flush=True)
     status = child.wait()
     return status if status >= 0 else 128 - status
 

@@ -8,11 +8,14 @@ This mod makes the entire game playable, with many VR interactions preserved in 
 
 If you use a Steam Deck/Linux, see the [FAQ](https://docs.google.com/document/d/1mlDz24iE1r4Lf16y5N9I37ZIvm4V0ie2Sxg1GBlcs10) for installation instructions.
 
-### Gameplay HUD under Proton
+### Gameplay HUD and weapon hits under Proton
 
 If a NoVR save opens with the weapon selector visible and the lower HUD missing,
 use the optional [Proton HUD wrapper](tools/proton-hud.py). It restores health,
 resin and the two ammo counts on the verified Windows Alyx client under Proton.
+On the supported Windows server build, it also corrects the shot origin for
+the pistol and shotgun in NoVR. The restored HUD displays the resin count
+after pickup in one place.
 It checks the game build and applies the correction in memory during a `-novr`
 launch.
 
