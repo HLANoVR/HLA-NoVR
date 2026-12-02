@@ -180,7 +180,6 @@ if GlobalSys:CommandLineCheck("-novr") then
 
         if viewmodel and string.match(viewmodel:GetModelName(), "v_multitool") then
             SendToConsole("-iv_attack")
-            SendToConsole("alias -customattack \"alias -customattack -iv_attack\"")
 
             local startVector = player:EyePosition()
             local traceTable =
