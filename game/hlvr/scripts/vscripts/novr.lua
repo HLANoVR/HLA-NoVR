@@ -1142,6 +1142,49 @@ if GlobalSys:CommandLineCheck("-novr") then
         StopListeningToGameEvent(player_spawn_ev)
     end
 
+    local function showTrainBarHint(player, message, seconds)
+        -- NoVR refreshes the wrist-pocket HUD on channel 4.
+        local hint = SpawnEntityFromTableSynchronous("game_text", {
+            targetname = "novr_train_bar_hint", spawnflags = "1", channel = 5,
+            x = -1, y = 0.68, effect = 0, color = "230 230 230",
+            fadein = 0.1, fadeout = 0.3, holdtime = seconds
+        })
+        if not hint then return false end
+        DoEntFireByInstanceHandle(hint, "SetText", message, 0, player, player)
+        DoEntFireByInstanceHandle(hint, "Display", "", 0.05, player, player)
+        DoEntFireByInstanceHandle(hint, "Kill", "", seconds + 1, nil, nil)
+        return true
+    end
+
+    local function watchTrainDoorBars(player)
+        if GetMapName() ~= "a2_pistol" then return end
+        local bars = {["9074"] = true, ["9075"] = true}
+
+        player:SetThink(function()
+            local eye = player:EyePosition()
+            for id in pairs(bars) do
+                local bar = Entities:FindByName(nil, id .. "_rebar")
+                -- The loose pipe can still exist after the door has been freed.
+                if not bar or not Entities:FindByName(nil, id .. "_constraint_rebar") then
+                    bars[id] = nil
+                elseif VectorDistanceSq(eye, bar:GetCenter()) <= 120 * 120 then
+                    local trace = {
+                        startpos = eye,
+                        endpos = eye + RotatePosition(Vector(0, 0, 0), player:GetAngles(), Vector(120, 0, 0)),
+                        ignore = player,
+                        mask = -1
+                    }
+                    TraceLine(trace)
+                    if trace.enthit == bar then
+                        if showTrainBarHint(player, "Shoot the bar to free the train door.", 5) then bars[id] = nil end
+                        break
+                    end
+                end
+            end
+            if next(bars) then return 0.25 end
+        end, "WatchTrainDoorBars", 0.25)
+    end
+
     player_spawn_ev = ListenToGameEvent('player_activate', function(info)
         if not IsServer() then return end
 
@@ -1734,6 +1777,7 @@ if GlobalSys:CommandLineCheck("-novr") then
                         SendToConsole("ent_fire traincar_border_trigger Disable")
                     end
                 elseif GetMapName() == "a2_pistol" then
+                    watchTrainDoorBars(Entities:GetLocalPlayer())
                     if not loading_save_file then
                         ent = Entities:FindByName(nil, "trigger_if_player_navs_over_boards")
                         ent:RedirectOutput("OnTrigger", "ShowBreakBoardsTutorial", ent)
