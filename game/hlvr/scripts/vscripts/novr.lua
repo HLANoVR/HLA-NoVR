@@ -875,6 +875,118 @@ if GlobalSys:CommandLineCheck("-novr") then
         end
     end, "", 0)
 
+    -- Carry the Scout with normal NoVR interact input.
+    local scoutHolderName = "novr_scout_holder"
+
+    local function scoutView(player, offset)
+        return player:EyePosition() + RotatePosition(Vector(0, 0, 0), player:GetAngles(), offset)
+    end
+
+    local function scoutTrace(player, distance)
+        local trace = {
+            startpos = player:EyePosition(),
+            endpos = scoutView(player, Vector(distance, 0, 0)),
+            ignore = player,
+            mask = -1
+        }
+        TraceLine(trace)
+        return trace
+    end
+
+    local function scoutOrigin(position)
+        return string.format("%f %f %f", position.x, position.y, position.z)
+    end
+
+    local function trackScout(player, figure, holder)
+        holder:SetThink(function()
+            if not IsValidEntity(player) or not IsValidEntity(figure) or figure:GetMoveParent() ~= holder then
+                return nil
+            end
+            holder:SetOrigin(scoutView(player, Vector(24, -7, -9)))
+            return 0.02
+        end, "CarryScout", 0)
+    end
+
+    local function showNoVRHint(player, message, seconds)
+        -- NoVR refreshes the wrist-pocket HUD on channel 4.
+        local hint = SpawnEntityFromTableSynchronous("game_text", {
+            targetname = "novr_guidance_hint", spawnflags = "1", channel = 5,
+            x = -1, y = 0.68, effect = 0, color = "230 230 230",
+            fadein = 0.1, fadeout = 0.3, holdtime = seconds
+        })
+        if not hint then return false end
+        DoEntFireByInstanceHandle(hint, "SetText", message, 0, player, player)
+        DoEntFireByInstanceHandle(hint, "Display", "", 0.05, player, player)
+        DoEntFireByInstanceHandle(hint, "Kill", "", seconds + 1, nil, nil)
+        return true
+    end
+
+    -- Show the instruction near the hologram table.
+    local function watchScoutScene(player)
+        local hintShown = false
+        player:SetThink(function()
+            local tableTrigger = Entities:FindByName(nil, "trigger_map_figure")
+            if not tableTrigger or not Entities:FindByName(nil, "figure_player") then
+                SendToConsole("alias +useextra \"+use;useextra\"")
+                return nil
+            end
+
+            if not hintShown and VectorDistanceSq(player:GetOrigin(), tableTrigger:GetOrigin()) <= 192 * 192 then
+                local key = "[" .. string.upper(INTERACT) .. "]"
+                local message = key .. " Pick up the Scout figure and place it on the hologram table."
+                hintShown = showNoVRHint(player, message, 7)
+            end
+            return 0.25
+        end, "WatchScoutScene", 0.25)
+    end
+
+    Convars:RegisterCommand("novr_scout_interact", function()
+        local player = Entities:GetLocalPlayer()
+        if not player then return end
+        local figure = Entities:FindByName(nil, "figure_player")
+        if GetMapName() ~= "a1_intro_world_2" or not figure or figure:GetClassname() ~= "prop_physics" then
+            SendToConsole("+use;useextra")
+            return
+        end
+
+        local holder = Entities:FindByName(nil, scoutHolderName)
+        local tableTrigger = Entities:FindByName(nil, "trigger_map_figure")
+        if holder and figure:GetMoveParent() == holder then
+            local trace = scoutTrace(player, 72)
+            local position = (trace.pos or trace.endpos) + Vector(0, 0, 6)
+            -- Allow the figurine to settle inside the small trigger when
+            -- the player aims at the spot on the hologram table.
+            if tableTrigger and VectorDistanceSq(trace.pos or trace.endpos, tableTrigger:GetOrigin()) <= 144 then
+                position = tableTrigger:GetOrigin() + Vector(0, 0, 10)
+            end
+            local teleporter = SpawnEntityFromTableSynchronous("point_teleport", {
+                target = "figure_player", origin = scoutOrigin(position)
+            })
+            if not teleporter then return end
+            figure:SetParent(nil, "")
+            DoEntFireByInstanceHandle(teleporter, "Teleport", "", 0, player, player)
+            DoEntFireByInstanceHandle(figure, "EnableMotion", "", 0.05, player, player)
+            DoEntFireByInstanceHandle(teleporter, "Kill", "", 0.15, nil, nil)
+            DoEntFireByInstanceHandle(holder, "Kill", "", 0.15, nil, nil)
+            return
+        end
+
+        if not tableTrigger or scoutTrace(player, 80).enthit ~= figure then
+            SendToConsole("+use;useextra")
+            return
+        end
+
+        holder = SpawnEntityFromTableSynchronous("info_target", {
+            targetname = scoutHolderName,
+            origin = scoutOrigin(scoutView(player, Vector(24, -7, -9)))
+        })
+        if not holder then return end
+        DoEntFireByInstanceHandle(figure, "DisableMotion", "", 0, player, player)
+        figure:SetParent(holder, "")
+        figure:SetLocalOrigin(Vector(0, 0, 0))
+        trackScout(player, figure, holder)
+    end, "", 0)
+
     Convars:RegisterCommand("useextra", function()
         local player = Entities:GetLocalPlayer()
 
@@ -1222,7 +1334,18 @@ if GlobalSys:CommandLineCheck("-novr") then
                 SendToConsole("alias -leftfixed \"-iv_left;unstuck\"")
                 SendToConsole("alias +rightfixed +iv_right")
                 SendToConsole("alias -rightfixed \"-iv_right;unstuck\"")
-                SendToConsole("alias +useextra \"+use;useextra\"")
+                if GetMapName() == "a1_intro_world_2" and Entities:FindByName(nil, "trigger_map_figure") then
+                    SendToConsole("alias +useextra novr_scout_interact")
+                    local player = Entities:GetLocalPlayer()
+                    watchScoutScene(player)
+                    local figure = Entities:FindByName(nil, "figure_player")
+                    local holder = Entities:FindByName(nil, scoutHolderName)
+                    if figure and holder and figure:GetMoveParent() == holder then
+                        trackScout(player, figure, holder)
+                    end
+                else
+                    SendToConsole("alias +useextra \"+use;useextra\"")
+                end
                 SendToConsole("alias -useextra \"-use;useextra_release\"")
                 SendToConsole("-covermouth")
             end, "SetGameUIState", 0.2)
