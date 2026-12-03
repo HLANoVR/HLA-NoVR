@@ -179,7 +179,6 @@ if GlobalSys:CommandLineCheck("-novr") then
         local player = Entities:GetLocalPlayer()
 
         if viewmodel and string.match(viewmodel:GetModelName(), "v_multitool") then
-            SendToConsole("-iv_attack")
 
             local startVector = player:EyePosition()
             local traceTable =
@@ -1211,8 +1210,8 @@ if GlobalSys:CommandLineCheck("-novr") then
                 SendToConsole("sv_gravity 500")
                 SendToConsole("alias -covermouth \"ent_fire !player suppresscough 0;ent_fire_output @player_proxy OnPlayerUncoverMouth;ent_fire lefthand Disable;novr_uncover_mouth\"")
                 SendToConsole("alias +covermouth \"ent_fire !player suppresscough 1;ent_fire_output @player_proxy OnPlayerCoverMouth;ent_fire lefthand Enable;novr_cover_mouth\"")
-                SendToConsole("alias -customattack -iv_attack")
-                SendToConsole("alias +customattack \"+iv_attack;usemultitool\"")
+                SendToConsole("alias -customattack -attack")
+                SendToConsole("alias +customattack \"+attack;usemultitool;viewmodel_update\"")
                 SendToConsole("alias +forwardfixed +iv_forward")
                 SendToConsole("alias -forwardfixed \"-iv_forward;unstuck\"")
                 SendToConsole("alias +backfixed +iv_back")
@@ -1231,7 +1230,7 @@ if GlobalSys:CommandLineCheck("-novr") then
             SendToConsole("bind " .. QUICK_SAVE .. " \"save quick;snd_sos_start_soundevent Instructor.StartLesson;ent_fire text_quicksave showmessage\"")
             SendToConsole("bind " .. QUICK_LOAD .. " \"vr_enable_fake_vr 0;vr_enable_fake_vr 0;load quick\"")
             SendToConsole("bind " .. MAIN_MENU .. " \"addon_play startup\"")
-            SendToConsole("bind " .. PRIMARY_ATTACK .. " \"+customattack;viewmodel_update\"")
+            SendToConsole("bind " .. PRIMARY_ATTACK .. " \"+customattack\"")
             SendToConsole("bind " .. SECONDARY_ATTACK .. " +customattack2")
             SendToConsole("bind " .. TERTIARY_ATTACK .. " +customattack3")
             SendToConsole("bind " .. GRENADE .. " throwgrenade")
@@ -1633,7 +1632,7 @@ if GlobalSys:CommandLineCheck("-novr") then
                         SendToConsole("noclip")
                         SendToConsole("ent_fire 205_2724_hingecam enablecollision")
                         SendToConsole("ent_fire player_speedmod ModifySpeed 1")
-                        SendToConsole("bind " .. PRIMARY_ATTACK .. " \"+customattack;viewmodel_update\"")
+                        SendToConsole("bind " .. PRIMARY_ATTACK .. " \"+customattack\"")
                         SendToConsole("unbind J")
                     end
                 end, "", 0)
@@ -2188,7 +2187,7 @@ if GlobalSys:CommandLineCheck("-novr") then
                                     ent:Attribute_SetIntValue("active", 0)
                                     SendToConsole("ent_fire combine_gun_mechanical enablecollision")
                                     SendToConsole("ent_fire player_speedmod ModifySpeed 1")
-                                    SendToConsole("bind " .. PRIMARY_ATTACK .. " \"+customattack;viewmodel_update\"")
+                                    SendToConsole("bind " .. PRIMARY_ATTACK .. " \"+customattack\"")
                                     SendToConsole("r_drawviewmodel 1")
                                     SendToConsole("unbind J")
                                 end
@@ -2787,7 +2786,7 @@ if GlobalSys:CommandLineCheck("-novr") then
     end
 
     function StopRevealEavesdrop()
-        SendToConsole("bind " .. PRIMARY_ATTACK .. " \"+customattack;viewmodel_update\"")
+        SendToConsole("bind " .. PRIMARY_ATTACK .. " \"+customattack\"")
         SendToConsole("bind " .. SECONDARY_ATTACK .. " +customattack2")
         SendToConsole("bind " .. TERTIARY_ATTACK .. " +customattack3")
         SendToConsole("bind " .. FLASHLIGHT .. " inv_flashlight")
@@ -2864,7 +2863,7 @@ if GlobalSys:CommandLineCheck("-novr") then
     end
 
     function RemoveVortEnergy(a, b)
-        SendToConsole("bind " .. PRIMARY_ATTACK .. " \"+customattack;viewmodel_update\"")
+        SendToConsole("bind " .. PRIMARY_ATTACK .. " \"+customattack\"")
         Entities:GetLocalPlayer():Attribute_SetIntValue("vort_energy", 0)
     end
 
