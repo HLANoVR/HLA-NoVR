@@ -34,6 +34,24 @@ end
 -- pocketslots_slot1-2 values:
 -- 0 - Empty, 1 - Health Pen, 2 - Grenade, 3 - Battery, 4 - Item (prop_physics), 5 - Health Station Vial, 6 - Reviver's Heart, 7 - Xen Grenade
 
+-- Station Street keycard readers
+local function stationCardReader(player)
+    if GetMapName() ~= "a3_station_street" then return nil end
+    local eye=player:EyePosition()
+    local trace={startpos=eye,endpos=eye+RotatePosition(Vector(0,0,0),player:EyeAngles(),Vector(64,0,0)),
+        ignore=player,mask=33636363}
+    TraceLine(trace)
+    local reader=trace.enthit
+    if not trace.hit or not reader or reader:GetModelName()~="models/props/misc/keycard_reader_001.vmdl" then return nil end
+    local door=string.match(reader:GetName(),"^(control_door_[12])_lock_light$")
+    if not door then return nil end
+    local sensor=Entities:FindByName(nil,door.."_lock_trigger")
+    if not sensor or sensor:GetClassname()~="trigger_multiple" then return nil end
+    local position=sensor:GetOrigin()
+    if VectorDistanceSq(position,trace.pos)>24*24 then return nil end
+    return door.."_key_prop",position
+end
+
 function WristPockets_StartupPreparations()
     SendToConsole("ent_remove text_pocketslots")
     SendToConsole("ent_create game_text { targetname text_pocketslots effect 0 spawnflags 1 color \"236 193 39\" color2 \"0 0 0\" fadein 0 fadeout 0 channel 4 fxtime 0 holdtime 0.11 x 0.162 y -0.030 }")
@@ -409,6 +427,24 @@ Convars:RegisterCommand("wristpockets_dropitem", function()
         print("[WristPockets] Player don't have any items to drop.")
     else
         local pocketSlotId = GetValuableFirstPocketSlotToUse(slot1ItemId, slot2ItemId) --GetNonEmptyPocketSlotToUse(slot1ItemId, slot2ItemId)
+        local wantedCard, cardPosition = stationCardReader(player)
+        if wantedCard then
+            local match
+            for slot=1,2 do
+                local prefix="pocketslots_slot"..slot
+                if player:Attribute_GetIntValue(prefix,0)==4 and
+                    Storage:LoadString(prefix.."_objname")==wantedCard and
+                    Storage:LoadString(prefix.."_objmodel")=="models/props/misc/keycard_001.vmdl" then
+                    match=slot
+                    break
+                end
+            end
+            if not match then
+                StartSoundEventFromPosition("Keycard.Fail",player:EyePosition())
+                return
+            end
+            pocketSlotId=match
+        end
         if pocketSlotId ~= 0 then
             local itemTypeId = player:Attribute_GetIntValue("pocketslots_slot" .. pocketSlotId .. "", 0)
             local player_ang = player:EyeAngles()
@@ -422,7 +458,9 @@ Convars:RegisterCommand("wristpockets_dropitem", function()
             }
             TraceLine(traceTable)
 
-            if traceTable.hit then -- TODO: under certain angle you still can drop item into wall
+            if cardPosition then
+                traceTable.pos=cardPosition
+            elseif traceTable.hit then -- TODO: under certain angle you still can drop item into wall
                 local model = traceTable.enthit:GetModelName()
                 if model == "models/props_combine/combine_battery/combine_battery_post.vmdl" or model == "models/props_combine/health_charger/combine_health_charger_guage.vmdl" then
                     print("[WristPockets] Tried to insert item.")
@@ -446,6 +484,7 @@ Convars:RegisterCommand("wristpockets_dropitem", function()
                     ent:ApplyAbsVelocityImpulse(-GetPhysVelocity(ent))
                 else
                     ent = SpawnEntityFromTableSynchronous(itemsClasses[itemTypeId], { ["origin"]= traceTable.pos.x .. " " .. traceTable.pos.y .. " " .. traceTable.pos.z, ["angles"]= player_ang, ["targetname"]= Storage:LoadString("pocketslots_slot" .. pocketSlotId .. "_objname"), ["model"]= Storage:LoadString("pocketslots_slot" .. pocketSlotId .. "_objmodel") })
+                    if not IsValidEntity(ent) then return end
                     -- special treatment for the materials of keycards in chapter 4
                     if entName == "control_door_2_key_prop" or entName == "control_door_1_key_prop" then
                         local MaterialGroupHash = Storage:LoadString("pocketslots_slot" .. pocketSlotId .. "_materialgrouphash")
@@ -469,7 +508,11 @@ Convars:RegisterCommand("wristpockets_dropitem", function()
                 Storage:SaveString("pocketslots_slot" .. pocketSlotId .. "_materialgrouphash", "")
                 --Storage:SaveVector("pocketslots_slot" .. pocketSlotId .. "_objrendercolor", Vector(0,0,0))
                 ent:Attribute_SetIntValue("no_pick_up", 1)
-                DoEntFireByInstanceHandle(ent, "Use", "", 0, player, player) -- pickup quest item
+                if not cardPosition then
+                    DoEntFireByInstanceHandle(ent, "Use", "", 0, player, player)
+                else
+                    print("[WristPockets] Placed "..wantedCard.." at native sensor")
+                end
             else -- generic object
                 ent = SpawnEntityFromTableSynchronous(itemsClasses[itemTypeId], {["origin"]= traceTable.pos.x .. " " .. traceTable.pos.y .. " " .. traceTable.pos.z, ["angles"]= player_ang })
             end
