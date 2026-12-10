@@ -174,6 +174,25 @@ if GlobalSys:CommandLineCheck("-novr") then
         player:Attribute_SetIntValue("disable_unstuck", 0)
     end, nil)
 
+    local function watchQuarantineWindow(player)
+        -- Use the map's traversal window and its exterior direction. The
+        -- original hint volume is enabled only while the puzzle crate is in place.
+        local window = Vector(-2219, 2808, 192)
+        player:SetThink(function()
+            local offset = player:GetOrigin() - window
+            if offset.z < -32 or offset.z > 76 or
+                offset.x * offset.x + offset.y * offset.y > 160 * 160 or
+                offset.x * 76 + offset.y * 92 <= 0 then
+                return 0.25
+            end
+
+            local hint = Entities:FindByName(nil, "text_crouchjump")
+            if not hint then return 0.25 end
+            DoEntFireByInstanceHandle(hint, "ShowMessage", "", 0, player, player)
+            SendToConsole("snd_sos_start_soundevent Instructor.StartLesson")
+        end, "WatchQuarantineWindow", 0.25)
+    end
+
     Convars:RegisterCommand("usemultitool", function()
         local viewmodel = Entities:FindByClassname(nil, "viewmodel")
         local player = Entities:GetLocalPlayer()
@@ -874,25 +893,6 @@ if GlobalSys:CommandLineCheck("-novr") then
             end
         end
     end, "", 0)
-
-    local function watchQuarantineWindow(player)
-        -- Use the map's traversal window and its exterior direction. The
-        -- original hint volume is enabled only while the puzzle crate is in place.
-        local window = Vector(-2219, 2808, 192)
-        player:SetThink(function()
-            local offset = player:GetOrigin() - window
-            if offset.z < -32 or offset.z > 76 or
-                offset.x * offset.x + offset.y * offset.y > 160 * 160 or
-                offset.x * 76 + offset.y * 92 <= 0 then
-                return 0.25
-            end
-
-            local hint = Entities:FindByName(nil, "text_crouchjump")
-            if not hint then return 0.25 end
-            DoEntFireByInstanceHandle(hint, "ShowMessage", "", 0, player, player)
-            SendToConsole("snd_sos_start_soundevent Instructor.StartLesson")
-        end, "WatchQuarantineWindow", 0.25)
-    end
 
     Convars:RegisterCommand("useextra", function()
         local player = Entities:GetLocalPlayer()
