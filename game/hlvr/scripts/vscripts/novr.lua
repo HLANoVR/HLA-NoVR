@@ -53,7 +53,10 @@ if GlobalSys:CommandLineCheck("-novr") then
     Convars:RegisterCommand("novr_hotel_use", function()
         local player = Entities:GetLocalPlayer()
         if not player or player:GetHealth() <= 0 then return end
-        if not clearHotelElevatorPicture(player) then
+        if clearHotelElevatorPicture(player) then return end
+        if NoVRCollectOrUse then
+            NoVRCollectOrUse()
+        else
             SendToConsole("+use;useextra")
         end
     end, "Use objects near the Hotel elevator", 0)
