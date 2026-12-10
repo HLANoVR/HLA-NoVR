@@ -401,8 +401,76 @@ function WristPockets_UseXenGrenade()
     end
 end
 
+-- Hotel basement heart socket
+local pendingHotelHeart
+local function tryHotelHeartSocket(player)
+    if GetMapName() ~= "a3_hotel_lobby_basement" then return false end
+    if IsValidEntity(pendingHotelHeart) then return true end
+    local slot
+    for index = 1, 2 do
+        if player:Attribute_GetIntValue("pocketslots_slot" .. index, 0) == 6 then
+            slot = "pocketslots_slot" .. index
+            break
+        end
+    end
+    if not slot then return false end
+
+    local post = Entities:FindByName(nil, "12_3451_mesh_power_unit")
+    local seat = Entities:FindByName(nil, "12_3451_powerunit_teleport_point_reviver")
+    if not post or not seat then return false end
+    local eye = player:EyePosition()
+    local position = seat:GetOrigin()
+    if VectorDistanceSq(eye, position) > 64 * 64 then return false end
+    local trace = {
+        startpos = eye,
+        endpos = eye + RotatePosition(Vector(0, 0, 0), player:EyeAngles(), Vector(64, 0, 0)),
+        ignore = player, mask = 33636363
+    }
+    TraceLine(trace)
+    if trace.enthit ~= post then return false end
+
+    if not post:GetGraphParameter("bPlayerNear") or post:GetGraphParameter("bGrabReviver") then
+        StartSoundEventFromPosition("PlayerTeleport.Fail", eye)
+        return true
+    end
+
+    -- Native Use would pick the heart up again. Let the proximity sensor
+    -- deliver the actual heart as activator to the stock insertion relay.
+    local angle = seat:GetAngles()
+    local heart = SpawnEntityFromTableSynchronous("prop_reviver_heart", {
+        targetname = Storage:LoadString(slot .. "_objname"),
+        model = Storage:LoadString(slot .. "_objmodel"),
+        origin = string.format("%f %f %f", position.x, position.y, position.z),
+        angles = string.format("%f %f %f", angle.x, angle.y, angle.z)
+    })
+    if not IsValidEntity(heart) then return true end
+    heart:Attribute_SetIntValue("no_pick_up", 1)
+    pendingHotelHeart = heart
+    local checks = 0
+    player:SetThink(function()
+        if IsValidEntity(heart) and IsValidEntity(post) and heart:GetMoveParent() == post then
+            player:Attribute_SetIntValue(slot, 0)
+            Storage:SaveString(slot .. "_objname", "")
+            Storage:SaveString(slot .. "_objmodel", "")
+            Storage:SaveString(slot .. "_materialgrouphash", "")
+            Storage:SaveBoolean(slot .. "_keepacrossmaps", false)
+            Storage:SaveBoolean(slot .. "_keepiteminstance", false)
+            pendingHotelHeart = nil
+            print("[WristPockets] Heart seated in the Hotel basement socket.")
+            return
+        end
+        checks = checks + 1
+        if checks < 10 then return 0.05 end
+        if IsValidEntity(heart) then heart:Kill() end
+        pendingHotelHeart = nil
+        StartSoundEventFromPosition("PlayerTeleport.Fail", eye)
+    end, "WatchHotelHeartInsertion", 0.05)
+    return true
+end
+
 Convars:RegisterCommand("wristpockets_dropitem", function()
     local player = Entities:GetLocalPlayer()
+    if tryHotelHeartSocket(player) then return end
     local slot1ItemId = player:Attribute_GetIntValue("pocketslots_slot1", 0)
     local slot2ItemId = player:Attribute_GetIntValue("pocketslots_slot2", 0)
     if slot1ItemId == 0 and slot2ItemId == 0 then
