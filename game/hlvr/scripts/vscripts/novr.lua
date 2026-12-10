@@ -378,6 +378,77 @@ if GlobalSys:CommandLineCheck("-novr") then
 
     Convars:RegisterConvar("novr_viewmodel_offset_y_additional", "", "", 0)
 
+    local function showHealthStationHint(player, message, seconds)
+        -- NoVR refreshes the wrist-pocket HUD on channel 4.
+        local hint = SpawnEntityFromTableSynchronous("game_text", {
+            targetname = "novr_station_hint", spawnflags = "1", channel = 5,
+            x = -1, y = 0.68, effect = 0, color = "230 230 230",
+            fadein = 0.1, fadeout = 0.3, holdtime = seconds
+        })
+        if not hint then return false end
+        DoEntFireByInstanceHandle(hint, "SetText", message, 0, player, player)
+        DoEntFireByInstanceHandle(hint, "Display", "", 0.05, player, player)
+        DoEntFireByInstanceHandle(hint, "Kill", "", seconds + 1, nil, nil)
+        return true
+    end
+
+    local function watchHealthStations(player)
+        local stationAssets = "models/props_combine/health_charger/"
+        local padModel = stationAssets .. "combine_health_charger_vr_pad.vmdl"
+        local station, shownState
+        player:SetThink(function()
+            local eye = player:EyePosition()
+            local trace = {startpos = eye,
+                           endpos = eye + RotatePosition(Vector(0, 0, 0), player:GetAngles(), Vector(72, 0, 0)),
+                           ignore = player, mask = -1}
+            TraceLine(trace)
+            local target = trace.enthit
+            if not target then return 0.25 end
+            local class = target:GetClassname()
+            if class ~= "item_health_station_charger" and class ~= "item_healthcharger_reservoir" and
+                not string.find(target:GetModelName() or "", stationAssets, 1, true) then
+                return 0.25
+            end
+
+            local origin = target:GetOrigin()
+            local charger = Entities:FindByClassnameNearest("item_health_station_charger", origin, 32)
+            if not charger then return 0.25 end
+            local pad = Entities:FindByModelWithin(nil, padModel, charger:GetOrigin(), 32)
+            if not pad then return 0.25 end
+
+            local key = "[" .. string.upper(INTERACT) .. "]"
+            local drop = "[" .. string.upper(DROP_ITEM) .. "]"
+            local state, message
+            if player:GetHealth() >= player:GetMaxHealth() then
+                state = "full"
+                message = "Health station: Your health is full."
+            elseif charger:Attribute_GetIntValue("used", 0) == 0 then
+                state = "closed"
+                message = (key .. " Open the health station.")
+            elseif tostring(pad:GetMaterialGroupMask()) ~= "5" then
+                state = "unpowered"
+                message =
+                    ("Insert a healing canister. From a wrist pocket: " .. drop)
+            else
+                local health = Entities:FindByClassnameNearest("item_healthcharger", origin, 32)
+                if health and health:Attribute_GetIntValue("charges", 75) == 0 then
+                    state = "spent"
+                message = "The healing canister is empty."
+                else
+                    state = "ready"
+                message =
+                        ("Hold " .. key .. " on the hand pad to heal.")
+                end
+            end
+            if station ~= charger or shownState ~= state then
+                if showHealthStationHint(player, message, 5) then
+                    station, shownState = charger, state
+                end
+            end
+            return 0.25
+        end, "WatchHealthStations", 0.25)
+    end
+
     Convars:RegisterCommand("unstuck", function()
         local player = Entities:GetLocalPlayer()
         if player ~= nil and player:Attribute_GetIntValue("disable_unstuck", 0) == 0 then
@@ -1140,77 +1211,6 @@ if GlobalSys:CommandLineCheck("-novr") then
 
     if player_spawn_ev ~= nil then
         StopListeningToGameEvent(player_spawn_ev)
-    end
-
-    local function showHealthStationHint(player, message, seconds)
-        -- NoVR refreshes the wrist-pocket HUD on channel 4.
-        local hint = SpawnEntityFromTableSynchronous("game_text", {
-            targetname = "novr_station_hint", spawnflags = "1", channel = 5,
-            x = -1, y = 0.68, effect = 0, color = "230 230 230",
-            fadein = 0.1, fadeout = 0.3, holdtime = seconds
-        })
-        if not hint then return false end
-        DoEntFireByInstanceHandle(hint, "SetText", message, 0, player, player)
-        DoEntFireByInstanceHandle(hint, "Display", "", 0.05, player, player)
-        DoEntFireByInstanceHandle(hint, "Kill", "", seconds + 1, nil, nil)
-        return true
-    end
-
-    local function watchHealthStations(player)
-        local stationAssets = "models/props_combine/health_charger/"
-        local padModel = stationAssets .. "combine_health_charger_vr_pad.vmdl"
-        local station, shownState
-        player:SetThink(function()
-            local eye = player:EyePosition()
-            local trace = {startpos = eye,
-                           endpos = eye + RotatePosition(Vector(0, 0, 0), player:GetAngles(), Vector(72, 0, 0)),
-                           ignore = player, mask = -1}
-            TraceLine(trace)
-            local target = trace.enthit
-            if not target then return 0.25 end
-            local class = target:GetClassname()
-            if class ~= "item_health_station_charger" and class ~= "item_healthcharger_reservoir" and
-                not string.find(target:GetModelName() or "", stationAssets, 1, true) then
-                return 0.25
-            end
-
-            local origin = target:GetOrigin()
-            local charger = Entities:FindByClassnameNearest("item_health_station_charger", origin, 32)
-            if not charger then return 0.25 end
-            local pad = Entities:FindByModelWithin(nil, padModel, charger:GetOrigin(), 32)
-            if not pad then return 0.25 end
-
-            local key = "[" .. string.upper(INTERACT) .. "]"
-            local drop = "[" .. string.upper(DROP_ITEM) .. "]"
-            local state, message
-            if player:GetHealth() >= player:GetMaxHealth() then
-                state = "full"
-                message = "Health station: Your health is full."
-            elseif charger:Attribute_GetIntValue("used", 0) == 0 then
-                state = "closed"
-                message = (key .. " Open the health station.")
-            elseif tostring(pad:GetMaterialGroupMask()) ~= "5" then
-                state = "unpowered"
-                message =
-                    ("Insert a healing canister. From a wrist pocket: " .. drop)
-            else
-                local health = Entities:FindByClassnameNearest("item_healthcharger", origin, 32)
-                if health and health:Attribute_GetIntValue("charges", 75) == 0 then
-                    state = "spent"
-                message = "The healing canister is empty."
-                else
-                    state = "ready"
-                message =
-                        ("Hold " .. key .. " on the hand pad to heal.")
-                end
-            end
-            if station ~= charger or shownState ~= state then
-                if showHealthStationHint(player, message, 5) then
-                    station, shownState = charger, state
-                end
-            end
-            return 0.25
-        end, "WatchHealthStations", 0.25)
     end
 
     player_spawn_ev = ListenToGameEvent('player_activate', function(info)
