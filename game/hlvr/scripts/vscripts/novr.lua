@@ -875,6 +875,347 @@ if GlobalSys:CommandLineCheck("-novr") then
         end
     end, "", 0)
 
+
+    -- Carry the Scout with normal NoVR interact input.
+    local scoutHolderName = "novr_scout_holder"
+
+    local function scoutView(player, offset)
+        return player:EyePosition() + RotatePosition(Vector(0, 0, 0), player:GetAngles(), offset)
+    end
+
+    local function scoutTrace(player, distance)
+        local trace = {
+            startpos = player:EyePosition(),
+            endpos = scoutView(player, Vector(distance, 0, 0)),
+            ignore = player,
+            mask = -1
+        }
+        TraceLine(trace)
+        return trace
+    end
+
+    local function scoutOrigin(position)
+        return string.format("%f %f %f", position.x, position.y, position.z)
+    end
+
+    local function trackScout(player, figure, holder)
+        holder:SetThink(function()
+            if not IsValidEntity(player) or not IsValidEntity(figure) or figure:GetMoveParent() ~= holder then
+                return nil
+            end
+            holder:SetOrigin(scoutView(player, Vector(24, -7, -9)))
+            return 0.02
+        end, "CarryScout", 0)
+    end
+
+    local function showNoVRHint(player, message, seconds)
+        -- NoVR refreshes the wrist-pocket HUD on channel 4.
+        local hint = SpawnEntityFromTableSynchronous("game_text", {
+            targetname = "novr_guidance_hint", spawnflags = "1", channel = 5,
+            x = -1, y = 0.68, effect = 0, color = "230 230 230",
+            fadein = 0.1, fadeout = 0.3, holdtime = seconds
+        })
+        if not hint then return false end
+        DoEntFireByInstanceHandle(hint, "SetText", message, 0, player, player)
+        DoEntFireByInstanceHandle(hint, "Display", "", 0.05, player, player)
+        DoEntFireByInstanceHandle(hint, "Kill", "", seconds + 1, nil, nil)
+        return true
+    end
+
+    -- Show the instruction near the hologram table.
+    local function watchScoutScene(player)
+        local hintShown = false
+        player:SetThink(function()
+            local tableTrigger = Entities:FindByName(nil, "trigger_map_figure")
+            if not tableTrigger or not Entities:FindByName(nil, "figure_player") then
+                return nil
+            end
+
+            if not hintShown and VectorDistanceSq(player:GetOrigin(), tableTrigger:GetOrigin()) <= 192 * 192 then
+                local key = "[" .. string.upper(INTERACT) .. "]"
+                local message = key .. " Pick up the Scout figure and place it on the hologram table."
+                hintShown = showNoVRHint(player, message, 7)
+            end
+            return 0.25
+        end, "WatchScoutScene", 0.25)
+    end
+
+    local function tryScoutInteraction(player)
+        local figure = Entities:FindByName(nil, "figure_player")
+        if GetMapName() ~= "a1_intro_world_2" or not figure or figure:GetClassname() ~= "prop_physics" then
+            return false
+        end
+
+        local holder = Entities:FindByName(nil, scoutHolderName)
+        local tableTrigger = Entities:FindByName(nil, "trigger_map_figure")
+        if holder and figure:GetMoveParent() == holder then
+            local trace = scoutTrace(player, 72)
+            local position = (trace.pos or trace.endpos) + Vector(0, 0, 6)
+            -- Allow the figurine to settle inside the small trigger when
+            -- the player aims at the spot on the hologram table.
+            if tableTrigger and VectorDistanceSq(trace.pos or trace.endpos, tableTrigger:GetOrigin()) <= 144 then
+                position = tableTrigger:GetOrigin() + Vector(0, 0, 10)
+            end
+            local teleporter = SpawnEntityFromTableSynchronous("point_teleport", {
+                target = "figure_player", origin = scoutOrigin(position)
+            })
+            if not teleporter then return true end
+            figure:SetParent(nil, "")
+            DoEntFireByInstanceHandle(teleporter, "Teleport", "", 0, player, player)
+            DoEntFireByInstanceHandle(figure, "EnableMotion", "", 0.05, player, player)
+            DoEntFireByInstanceHandle(teleporter, "Kill", "", 0.15, nil, nil)
+            DoEntFireByInstanceHandle(holder, "Kill", "", 0.15, nil, nil)
+            return true
+        end
+
+        if not tableTrigger or scoutTrace(player, 80).enthit ~= figure then
+            return false
+        end
+
+        holder = SpawnEntityFromTableSynchronous("info_target", {
+            targetname = scoutHolderName,
+            origin = scoutOrigin(scoutView(player, Vector(24, -7, -9)))
+        })
+        if not holder then return true end
+        DoEntFireByInstanceHandle(figure, "DisableMotion", "", 0, player, player)
+        figure:SetParent(holder, "")
+        figure:SetLocalOrigin(Vector(0, 0, 0))
+        trackScout(player, figure, holder)
+        return true
+    end
+
+    -- Collect loose ammo and resin before native Use can pull it away.
+    local supplyClasses = {
+        item_hlvr_crafting_currency_small = true,
+        item_hlvr_crafting_currency_large = true,
+        item_hlvr_clip_energygun = true,
+        item_hlvr_clip_generic_pistol = true,
+        item_hlvr_clip_energygun_multiple = true,
+        item_hlvr_clip_generic_pistol_multiple = true,
+        item_hlvr_clip_shotgun_multiple = true,
+        item_hlvr_clip_shotgun_single = true,
+        item_hlvr_clip_rapidfire = true
+    }
+
+    local function canCollectSupply(ent)
+        if not ent then return false end
+        local class = ent:GetClassname()
+        -- This magazine is held by a scripted barnacle until its release.
+        return supplyClasses[class] and not ent:GetMoveParent() and
+            ent:GetName() ~= "base_dropdown_barnacle_2_ammo" and
+            ((class ~= "item_hlvr_clip_energygun_multiple" and
+              class ~= "item_hlvr_clip_generic_pistol_multiple") or ent:Attribute_GetIntValue("used", 0) == 0)
+    end
+
+    local function findSupplyInReach(player)
+        local reach = 80
+        local start = player:EyePosition()
+        local trace = {
+            startpos = start,
+            endpos = start + RotatePosition(Vector(0, 0, 0), player:GetAngles(), Vector(reach, 0, 0)),
+            ignore = player,
+            mask = -1
+        }
+        TraceLine(trace)
+        local target = trace.enthit
+        if canCollectSupply(target) then return target end
+        -- Keep a direct hit on any other entity available to the normal Use path.
+        if target and target:GetClassname() ~= "worldent" then return nil end
+
+        -- Give small items on the floor a narrow margin around the reticle.
+        local eye = trace.startpos
+        local aim = (trace.endpos - eye) * (1 / reach)
+        local best, bestOffset = nil, 8 * 8
+        for _, ent in pairs(Entities:FindAllInSphere(trace.pos or trace.endpos, 16)) do
+            if canCollectSupply(ent) then
+                local center = ent:GetCenter()
+                local delta = center - eye
+                local depth = delta.x * aim.x + delta.y * aim.y + delta.z * aim.z
+                local offset = VectorDistanceSq(center, eye + aim * depth)
+                if depth > 0 and VectorDistanceSq(center, eye) <= reach * reach and offset < bestOffset then
+                    local sight = {startpos = eye, endpos = center, ignore = player, mask = -1}
+                    TraceLine(sight)
+                    if sight.enthit == ent then
+                        best, bestOffset = ent, offset
+                    end
+                end
+            end
+        end
+        return best
+    end
+
+    local function drainageView(player, offset)
+        return player:EyePosition() + RotatePosition(Vector(0, 0, 0), player:GetAngles(), offset)
+    end
+
+    local function drainageTrace(player, distance)
+        local trace = {startpos = player:EyePosition(), endpos = drainageView(player, Vector(distance, 0, 0)),
+            ignore = player, mask = -1}
+        TraceLine(trace)
+        return trace
+    end
+
+    local function drainageHint(player, message, seconds)
+        local hint = SpawnEntityFromTableSynchronous("game_text", {
+            targetname = "novr_drainage_hint", spawnflags = "1", channel = 5,
+            x = -1, y = 0.57, effect = 0, color = "230 230 230",
+            fadein = 0.1, fadeout = 0.3, holdtime = seconds
+        })
+        if not hint then return false end
+        DoEntFireByInstanceHandle(hint, "SetText", message, 0, player, player)
+        DoEntFireByInstanceHandle(hint, "Display", "", 0.05, player, player)
+        DoEntFireByInstanceHandle(hint, "Kill", "", seconds + 1, nil, nil)
+        return true
+    end
+
+    -- Free the physical bar without overriding the gate or its map logic.
+    local function interactWithDrainageGate(player, trace)
+        if GetMapName() ~= "a2_drainage" then return false end
+        local gate = Entities:FindByName(nil, "electric_door_puzzle")
+        local bar = Entities:FindByName(nil, "electric_door_puzzle_bar")
+        if not gate or not bar or bar:GetMoveParent() or
+            bar:GetClassname() ~= "prop_physics" then return false end
+        local center = bar:GetCenter()
+        if VectorDistanceSq(center, gate:GetCenter()) > 44 * 44 then return false end
+        trace = trace or drainageTrace(player, 76)
+        if trace.enthit ~= bar and trace.enthit ~= gate then return false end
+        if VectorDistanceSq(trace.pos, center) > 20 * 20 then return false end
+        local approach = trace.pos - trace.startpos
+        local distance = math.min(28, approach:Length() - 12)
+        if distance < 18 then return false end
+        local destination = trace.startpos + approach:Normalized() * distance
+        if VectorDistanceSq(destination, center) < 30 * 30 then return false end
+        -- Keep the original puzzle prop and its outputs. Set it down on the
+        -- near side of the traced gate instead of remapping the gate state.
+        bar:StopThink("GrabItem")
+        bar:Attribute_SetIntValue("picked_up", 0)
+        bar:SetOrigin(bar:GetOrigin() + destination - center)
+        bar:EnableMotion()
+        drainageHint(player, "Rod removed. Use the gate to open it.", 4)
+        return true
+    end
+
+    -- Carry the second wheel without a VR hand; the original mount still handles installation.
+    local wheelHolderName = "novr_drainage_wheel_holder"
+    local function drainageWheelCarryPosition(player)
+        local tr = drainageTrace(player, 36)
+        local offset = tr.pos - tr.startpos
+        local reach = math.max(12, math.min(32, offset:Length() - 3))
+        return drainageView(player, Vector(reach, 0, -13))
+    end
+
+    local function trackDrainageWheel(player, holder, wheel)
+        holder:SetThink(function()
+            if not IsValidEntity(wheel) or wheel:GetMoveParent() ~= holder then
+                holder:Kill()
+                return
+            end
+            if not IsValidEntity(player) or player:GetHealth() <= 0 then
+                wheel:SetParent(nil, "")
+                wheel:EnableMotion()
+                holder:Kill()
+                return
+            end
+            holder:SetOrigin(drainageWheelCarryPosition(player))
+            return 0.02
+        end, "CarryDrainageWheel", 0)
+    end
+
+    local function interactWithDrainageWheel(player, trace)
+        if GetMapName() ~= "a2_drainage" then return false end
+        local wheel = Entities:FindByName(nil, "wheel2_physics")
+        local contact = Entities:FindByName(nil, "wheel2_socket")
+        if not wheel or not contact or contact:GetMoveParent() ~= wheel or
+            wheel:GetClassname() ~= "prop_physics" then return false end
+        trace = trace or drainageTrace(player, 72)
+        local holder = Entities:FindByName(nil, wheelHolderName)
+        if holder and wheel:GetMoveParent() == holder then
+            local location = wheel:GetOrigin()
+            local receiver = Entities:FindByName(nil, "trigger_socket_wheel2")
+            if receiver and VectorDistanceSq(receiver:GetCenter(), trace.startpos) <= 68 * 68 and
+                VectorDistanceSq(receiver:GetCenter(), trace.pos) <= 20 * 20 then
+                local sight = {startpos = trace.startpos, endpos = receiver:GetCenter(),
+                    ignore = player, mask = -1}
+                TraceLine(sight)
+                if (not sight.enthit or sight.enthit == wheel or sight.enthit == contact or
+                    VectorDistanceSq(sight.pos, receiver:GetCenter()) <= 8 * 8) then
+                    location = location + receiver:GetCenter() - contact:GetCenter()
+                end
+            end
+            wheel:SetParent(nil, "")
+            wheel:SetOrigin(location)
+            wheel:EnableMotion()
+            holder:Kill()
+            return true
+        end
+        if wheel:GetMoveParent() or (trace.enthit ~= wheel and trace.enthit ~= contact) or
+            VectorDistanceSq(trace.startpos, wheel:GetCenter()) > 72 * 72 then return false end
+        local position = drainageWheelCarryPosition(player)
+        holder = SpawnEntityFromTableSynchronous("info_target", {
+            targetname = wheelHolderName, origin = string.format("%f %f %f", position.x, position.y, position.z)
+        })
+        if not holder then return false end
+        wheel:StopThink("GrabItem")
+        DoEntFireByInstanceHandle(wheel, "DisableMotion", "", 0, player, player)
+        wheel:SetParent(holder, "")
+        wheel:SetLocalOrigin(Vector(0, 0, 0))
+        trackDrainageWheel(player, holder, wheel)
+        return true
+    end
+
+    -- Explain the desktop controls at each stage of the wheel puzzle.
+    local function watchDrainageWheels(player)
+        if GetMapName() ~= "a2_drainage" then return end
+        local stages = {
+            wheel2_physics = "carry", wheel2_socket = "carry",
+            interactive_wheel2 = "turn"
+        }
+        local lastTarget, lastStage
+        local prompts = {
+            carry = "Pick up the wheel and set it down at the mount.",
+            fit = "Fit the wheel onto the mount.",
+            turn = "Turn the fitted wheel."
+        }
+        player:SetThink(function()
+            local trace = drainageTrace(player, 92)
+            local target = trace.enthit
+            local stage = target and stages[target:GetName()]
+            if Entities:FindByName(nil, "novr_drainage_wheel_holder") then
+                local receiver = Entities:FindByName(nil, "trigger_socket_wheel2")
+                if receiver and VectorDistanceSq(trace.startpos, receiver:GetCenter()) <= 68 * 68 and
+                    VectorDistanceSq(trace.pos, receiver:GetCenter()) <= 20 * 20 then
+                    target, stage = receiver, "fit"
+                end
+            end
+            if stage and (target ~= lastTarget or stage ~= lastStage) then
+                local key = "[" .. string.upper(INTERACT) .. "]"
+                if drainageHint(player, key .. " " .. prompts[stage], 4) then
+                    lastTarget, lastStage = target, stage
+                end
+            end
+            return 0.25
+        end, "WatchDrainageWheels", 0.25)
+    end
+
+    function NoVRCollectOrUse()
+        local player = Entities:GetLocalPlayer()
+        if not player or player:GetHealth() <= 0 then return end
+
+        local map = GetMapName()
+        if map == "a1_intro_world_2" and tryScoutInteraction(player) then return end
+        if map == "a2_drainage" and
+            (interactWithDrainageWheel(player) or interactWithDrainageGate(player)) then return end
+
+        local supply = findSupplyInReach(player)
+        if supply then
+            DoEntFireByInstanceHandle(supply, "RunScriptFile", "useextra", 0, player, player)
+            return
+        end
+        SendToConsole("+use;useextra")
+    end
+
+    Convars:RegisterCommand("novr_collect_or_use", NoVRCollectOrUse, "", 0)
+
     Convars:RegisterCommand("useextra", function()
         local player = Entities:GetLocalPlayer()
 
@@ -1222,7 +1563,16 @@ if GlobalSys:CommandLineCheck("-novr") then
                 SendToConsole("alias -leftfixed \"-iv_left;unstuck\"")
                 SendToConsole("alias +rightfixed +iv_right")
                 SendToConsole("alias -rightfixed \"-iv_right;unstuck\"")
-                SendToConsole("alias +useextra \"+use;useextra\"")
+                SendToConsole("alias +useextra novr_collect_or_use")
+                if GetMapName() == "a1_intro_world_2" and Entities:FindByName(nil, "trigger_map_figure") then
+                    local player = Entities:GetLocalPlayer()
+                    watchScoutScene(player)
+                    local figure = Entities:FindByName(nil, "figure_player")
+                    local holder = Entities:FindByName(nil, scoutHolderName)
+                    if figure and holder and figure:GetMoveParent() == holder then
+                        trackScout(player, figure, holder)
+                    end
+                end
                 SendToConsole("alias -useextra \"-use;useextra_release\"")
                 SendToConsole("-covermouth")
             end, "SetGameUIState", 0.2)
@@ -1816,6 +2166,13 @@ if GlobalSys:CommandLineCheck("-novr") then
                     SendToConsole("bind " .. FLASHLIGHT .. " inv_flashlight")
 
                     if GetMapName() == "a2_drainage" then
+                        local player = Entities:GetLocalPlayer()
+                        watchDrainageWheels(player)
+                        local holder = Entities:FindByName(nil, wheelHolderName)
+                        local wheel = Entities:FindByName(nil, "wheel2_physics")
+                        if holder and wheel and wheel:GetMoveParent() == holder then
+                            trackDrainageWheel(player, holder, wheel)
+                        end
                         if not loading_save_file then
                             Entities:FindByName(nil, "wheel2_physics"):SetOrigin(Vector(208, -2581, 420))
 
