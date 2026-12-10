@@ -174,6 +174,25 @@ if GlobalSys:CommandLineCheck("-novr") then
         player:Attribute_SetIntValue("disable_unstuck", 0)
     end, nil)
 
+    local function watchQuarantineWindow(player)
+        -- Use the map's traversal window and its exterior direction. The
+        -- original hint volume is enabled only while the puzzle crate is in place.
+        local window = Vector(-2219, 2808, 192)
+        player:SetThink(function()
+            local offset = player:GetOrigin() - window
+            if offset.z < -32 or offset.z > 76 or
+                offset.x * offset.x + offset.y * offset.y > 160 * 160 or
+                offset.x * 76 + offset.y * 92 <= 0 then
+                return 0.25
+            end
+
+            local hint = Entities:FindByName(nil, "text_crouchjump")
+            if not hint then return 0.25 end
+            DoEntFireByInstanceHandle(hint, "ShowMessage", "", 0, player, player)
+            SendToConsole("snd_sos_start_soundevent Instructor.StartLesson")
+        end, "WatchQuarantineWindow", 0.25)
+    end
+
     Convars:RegisterCommand("usemultitool", function()
         local viewmodel = Entities:FindByClassname(nil, "viewmodel")
         local player = Entities:GetLocalPlayer()
@@ -1710,6 +1729,7 @@ if GlobalSys:CommandLineCheck("-novr") then
                 Entities:GetLocalPlayer():Attribute_SetIntValue("gravity_gloves", 1)
 
                 if GetMapName() == "a2_quarantine_entrance" then
+                    watchQuarantineWindow(Entities:GetLocalPlayer())
                     if not loading_save_file then
                         -- Default Junction Rotations
                         Entities:FindByName(nil, "toner_junction_1"):Attribute_SetIntValue("junction_rotation", 1)
@@ -1718,9 +1738,6 @@ if GlobalSys:CommandLineCheck("-novr") then
 
                         ent = SpawnEntityFromTableSynchronous("env_message", {["message"]="CHAPTER2_TITLE"})
                         DoEntFireByInstanceHandle(ent, "ShowMessage", "", 0, nil, nil)
-
-                        ent = Entities:FindByName(nil, "28677_hint_mantle_delay")
-                        ent:RedirectOutput("OnTrigger", "ShowCrouchJumpTutorial", ent)
 
                         ent = Entities:FindByName(nil, "toner_trigger")
                         ent:RedirectOutput("OnTrigger", "ShowMultiToolTutorial", ent)
@@ -2625,6 +2642,7 @@ if GlobalSys:CommandLineCheck("-novr") then
     end
 
     function ShowCrouchJumpTutorial()
+        if GetMapName() == "a2_quarantine_entrance" then return end
         SendToConsole("ent_fire 28677_hint_mantle_delay Disable")
         SendToConsole("ent_fire 15493_hint_mantle_delay Disable")
         SendToConsole("ent_fire 13987_hint_mantle_delay Disable")
