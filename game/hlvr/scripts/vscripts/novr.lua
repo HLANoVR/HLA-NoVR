@@ -1,6 +1,63 @@
 if GlobalSys:CommandLineCheck("-novr") then
     DoIncludeScript("novr_config.lua", nil)
     require "storage"
+    -- Hotel elevator picture and backing
+    local hotelPictureModel = "models/props/interior_deco/interior_picture_medium_landscape_002a_break.vmdl"
+    local hotelBackingModel = "models/props/interior_deco/interior_picture_medium_landscape_002a_break/back_10.vmdl"
+
+    local function clearHotelElevatorPicture(player)
+        if GetMapName() ~= "a3_hotel_lobby_basement" then return false end
+
+        local panel = Entities:FindByName(nil, "electrical_panel_2_door")
+        if not IsValidEntity(panel) then return false end
+
+        local eye = player:EyePosition()
+        local trace = {
+            startpos = eye,
+            endpos = eye + RotatePosition(Vector(0,0,0), player:GetAngles(), Vector(72,0,0)),
+            ignore = player, mask = -1
+        }
+        TraceLine(trace)
+        local target = trace.enthit
+        if not IsValidEntity(target) then return false end
+
+        local function isBacking(entity)
+            return entity:GetClassname() == "prop_physics" and
+                entity:GetModelName() == hotelBackingModel and
+                VectorDistanceSq(entity:GetCenter(), panel:GetOrigin()) < 72 * 72
+        end
+
+        if isBacking(target) then
+            DoEntFireByInstanceHandle(target, "Kill", "", 0, player, player)
+            return true
+        end
+
+        if target:GetName() ~= "hidden_panel_painting_prop" or
+            target:GetClassname() ~= "prop_physics" or target:GetModelName() ~= hotelPictureModel then
+            return false
+        end
+
+        DoEntFireByInstanceHandle(target, "Break", "", 0, player, player)
+        player:SetThink(function()
+            if not IsValidEntity(panel) then return end
+            -- Break creates a full-size wooden back in addition to the visual shards.
+            for _, entity in ipairs(Entities:FindAllByClassnameWithin("prop_physics", panel:GetOrigin(), 72)) do
+                if isBacking(entity) then
+                    DoEntFireByInstanceHandle(entity, "Kill", "", 0, player, player)
+                end
+            end
+        end, "NoVRClearHotelElevatorBacking", 0.12)
+        return true
+    end
+
+    Convars:RegisterCommand("novr_hotel_use", function()
+        local player = Entities:GetLocalPlayer()
+        if not player or player:GetHealth() <= 0 then return end
+        if not clearHotelElevatorPicture(player) then
+            SendToConsole("+use;useextra")
+        end
+    end, "Use objects near the Hotel elevator", 0)
+
     unstuck_table = {}
     unstuck_count = 0
     collidable_props = {
@@ -1224,6 +1281,9 @@ if GlobalSys:CommandLineCheck("-novr") then
                 SendToConsole("alias -rightfixed \"-iv_right;unstuck\"")
                 SendToConsole("alias +useextra \"+use;useextra\"")
                 SendToConsole("alias -useextra \"-use;useextra_release\"")
+                if GetMapName() == "a3_hotel_lobby_basement" then
+                    SendToConsole("alias +useextra novr_hotel_use")
+                end
                 SendToConsole("-covermouth")
             end, "SetGameUIState", 0.2)
             SendToConsole("bind " .. INTERACT .. " +useextra")
