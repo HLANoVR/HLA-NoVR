@@ -1422,6 +1422,7 @@ elseif class == "item_hlvr_weapon_shotgun" and not vlua.find(name, "weapon_in_fa
 elseif class == "item_hlvr_weapon_rapidfire" and not vlua.find(name, "weapon_in_fabricator") then
     SendToConsole("give weapon_ar2")
     if map == "a3_hotel_interior_rooftop" then
+        thisEntity:FireOutput("OnPlayerPickup", player, thisEntity, nil, 0)
         local ents = Entities:FindAllByClassnameWithin("item_hlvr_clip_rapidfire", thisEntity:GetCenter(), 10)
         for k, v in pairs(ents) do
             DoEntFireByInstanceHandle(v, "RunScriptFile", "useextra", 0, player, player)
