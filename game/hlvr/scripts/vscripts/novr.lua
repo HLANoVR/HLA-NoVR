@@ -878,6 +878,26 @@ if GlobalSys:CommandLineCheck("-novr") then
     Convars:RegisterCommand("useextra", function()
         local player = Entities:GetLocalPlayer()
 
+        -- The chain-link gate above the mine room can ignore native +use.
+        if GetMapName() == "a3_c17_processing_plant" and player:GetHealth() > 0 then
+            local eye = player:EyePosition()
+            local trace = {startpos = eye, endpos = eye + player:EyeAngles():Forward() * 72, ignore = player, mask = -1}
+            TraceLine(trace)
+            local gate = trace.enthit
+            if trace.hit and gate and gate:GetClassname() == "prop_door_rotating_physics"
+                and math.abs(gate:GetAngles().y) > 179.9
+                and gate:GetModelName() == "models/props/chainlink_fence/chainlink_fence_gate_001_64_door.vmdl"
+                and (gate:GetOrigin() - Vector(-1364, -3938, 280)):Length() < 2 then
+                -- Let native Use move it first. Never toggle an already opening gate.
+                gate:SetThink(function()
+                    if IsValidEntity(player) and player:GetHealth() > 0 and math.abs(gate:GetAngles().y) > 179.9 then
+                        DoEntFireByInstanceHandle(gate, "Use", "", 0, player, player)
+                    end
+                end, "NoVRMineRoomGate", 0.15)
+                return
+            end
+        end
+
         player:Attribute_SetIntValue("used_gravity_gloves", 0)
         player:Attribute_SetIntValue("use_released", 0)
 
