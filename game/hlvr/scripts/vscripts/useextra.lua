@@ -1560,11 +1560,12 @@ elseif class == "item_healthvial" then
         StartSoundEventFromPosition("HealthPen.Success01", player:EyePosition())
         StartSoundEventFromPosition("HealthPen.Success02", player:EyePosition())
         thisEntity:Kill()
-    elseif player:Attribute_GetIntValue("syringe_tutorial_shown", 0) == 0 then
-        player:Attribute_SetIntValue("syringe_tutorial_shown", 1)
-        SendToConsole("ent_fire text_syringe ShowMessage")
-        SendToConsole("snd_sos_start_soundevent Instructor.StartLesson")
-    else
+    elseif WristPockets_PlayerHasFreePocketSlot(player) then
+        if player:Attribute_GetIntValue("syringe_tutorial_shown", 0) == 0 then
+            player:Attribute_SetIntValue("syringe_tutorial_shown", 1)
+            SendToConsole("ent_fire text_syringe ShowMessage")
+            SendToConsole("snd_sos_start_soundevent Instructor.StartLesson")
+        end
         WristPockets_PickUpHealthPen(player, thisEntity)
         FireGameEvent("item_pickup", item_pickup_params)
     end
