@@ -1216,6 +1216,14 @@ if GlobalSys:CommandLineCheck("-novr") then
                 SendToConsole("alias +customattack \"+iv_attack;usemultitool\"")
                 SendToConsole("alias +forwardfixed +iv_forward")
                 SendToConsole("alias -forwardfixed \"-iv_forward;unstuck\"")
+                -- A restored mask must keep protecting the player when the
+                -- input reset below releases the manual cover-mouth key.
+                if Entities:FindByName(nil, "respirator_viewmodel") then
+                    SendToConsole("ent_fire lefthand Disable;novr_uncover_mouth")
+                    SendToConsole("ent_fire !player suppresscough 1;ent_fire_output @player_proxy OnPlayerCoverMouth")
+                    SendToConsole('alias +covermouth ""')
+                    SendToConsole('alias -covermouth ""')
+                end
                 SendToConsole("alias +backfixed +iv_back")
                 SendToConsole("alias -backfixed \"-iv_back;unstuck\"")
                 SendToConsole("alias +leftfixed +iv_left")
