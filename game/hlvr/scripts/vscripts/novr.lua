@@ -1083,9 +1083,12 @@ if GlobalSys:CommandLineCheck("-novr") then
                 ClimbLadder(462)
             end
 
-            if vlua.find(Entities:FindAllInSphere(Vector(-24, -151, 426), 5), player) then
+            if vlua.find(Entities:FindAllInSphere(Vector(-24, -151, 426), 18), player) then
                 if player:Attribute_GetIntValue("pulled_larry_ladder", 0) == 0 then
-                    DoEntFireByInstanceHandle(Entities:FindByName(nil, "larry_ladder"), "RunScriptFile", "useextra", 0, nil, nil)
+                    local ladder = Entities:FindByName(nil, "larry_ladder")
+                    if ladder then
+                        DoEntFireByInstanceHandle(ladder, "RunScriptFile", "useextra", 0, nil, nil)
+                    end
                 else
                     ClimbLadder(560)
                 end
