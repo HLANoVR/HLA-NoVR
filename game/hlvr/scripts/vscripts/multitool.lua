@@ -636,6 +636,34 @@ function ToggleTonerJunction()
     end
 end
 
+-- The first shack circuit schedules a global clear three seconds later.
+-- Keep it from erasing a newer drawing when the second puzzle starts.
+if map == "a3_c17_processing_plant" and toner_start_junction == "shack_path_1_junction_1"
+    and player:Attribute_GetIntValue("circuit_" .. map .. "_" .. toner_start_junction .. "_completed", 0) == 0 then
+    if class == "info_hlvr_toner_junction" and toner_junctions[name] then
+        player:StopThink("TonerComplete")
+    elseif class == "info_hlvr_toner_port" and name == "shack_path_1_port_1"
+        and thisEntity:Attribute_GetIntValue("disabled", 0) == 0 then
+        player:StopThink("TonerComplete")
+        -- This port starts marked used. A repeat scan should only draw the circuit.
+        if thisEntity:Attribute_GetIntValue("used", 0) == 1 and thisEntity:Attribute_GetIntValue("redraw_toner", 0) == 0 then
+            DebugDrawClear()
+            for id, junction in pairs(toner_junctions) do
+                local ent = Entities:FindByName(nil, id)
+                if ent then
+                    local angles = ent:GetAngles()
+                    DrawTonerJunction(junction, junction[2], QAngle(angles.x, angles.y, ent:Attribute_GetIntValue("junction_rotation", 0) * 90))
+                end
+            end
+            for id, path in pairs(toner_paths) do
+                local ent = Entities:FindByName(nil, id)
+                if ent then DrawTonerPath(path, id == "shack_path_1" or ent:Attribute_GetIntValue("toner_path_powered", 0) == 1) end
+            end
+            return
+        end
+    end
+end
+
 if class == "info_hlvr_toner_port" and (thisEntity:Attribute_GetIntValue("used", 0) == 0 or (thisEntity:Attribute_GetIntValue("redraw_toner", 0) == 1 and thisEntity:Attribute_GetIntValue("disabled", 0) == 0)) then
     DoEntFireByInstanceHandle(thisEntity, "OnPlugRotated", "", 0, nil, nil)
     DebugDrawClear()
