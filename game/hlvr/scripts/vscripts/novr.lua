@@ -1210,8 +1210,17 @@ if GlobalSys:CommandLineCheck("-novr") then
 
                 -- Prevent crash with delayed execution
                 SendToConsole("sv_gravity 500")
-                SendToConsole("alias -covermouth \"ent_fire !player suppresscough 0;ent_fire_output @player_proxy OnPlayerUncoverMouth;ent_fire lefthand Disable;novr_uncover_mouth\"")
-                SendToConsole("alias +covermouth \"ent_fire !player suppresscough 1;ent_fire_output @player_proxy OnPlayerCoverMouth;ent_fire lefthand Enable;novr_cover_mouth\"")
+                -- A restored mask must keep protecting the player when the
+                -- input reset below releases the manual cover-mouth key.
+                if Entities:FindByName(nil, "respirator_viewmodel") then
+                    SendToConsole("ent_fire lefthand Disable;novr_uncover_mouth")
+                    SendToConsole("ent_fire !player suppresscough 1;ent_fire_output @player_proxy OnPlayerCoverMouth")
+                    SendToConsole('alias +covermouth ""')
+                    SendToConsole('alias -covermouth ""')
+                else
+                    SendToConsole("alias -covermouth \"ent_fire !player suppresscough 0;ent_fire_output @player_proxy OnPlayerUncoverMouth;ent_fire lefthand Disable;novr_uncover_mouth\"")
+                    SendToConsole("alias +covermouth \"ent_fire !player suppresscough 1;ent_fire_output @player_proxy OnPlayerCoverMouth;ent_fire lefthand Enable;novr_cover_mouth\"")
+                end
                 SendToConsole("alias -customattack -iv_attack")
                 SendToConsole("alias +customattack \"+iv_attack;usemultitool\"")
                 SendToConsole("alias +forwardfixed +iv_forward")
