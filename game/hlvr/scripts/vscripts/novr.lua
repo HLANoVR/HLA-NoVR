@@ -878,6 +878,21 @@ if GlobalSys:CommandLineCheck("-novr") then
     Convars:RegisterCommand("useextra", function()
         local player = Entities:GetLocalPlayer()
 
+        -- The introductory sliding door and its frame can hide the small red latch.
+        if GetMapName() == "a3_distillery" and player:GetHealth() > 0 then
+            local eye = player:EyePosition()
+            local trace = {startpos = eye, endpos = eye + player:EyeAngles():Forward() * 60, ignore = player, mask = -1}
+            TraceLine(trace)
+            local target = trace.hit and trace.enthit and trace.enthit:GetName()
+            if target == "5628_2901_barricade_door" or target == "5628_2901_door_frame_mesh_handle" then
+                local latch = Entities:FindByName(nil, "5628_2901_barricade_door_hook")
+                if latch and latch:Attribute_GetIntValue("used", 0) == 0 and latch:GetCycle() > 0.99 then
+                    DoEntFireByInstanceHandle(latch, "RunScriptFile", "useextra", 0, player, player)
+                    return
+                end
+            end
+        end
+
         player:Attribute_SetIntValue("used_gravity_gloves", 0)
         player:Attribute_SetIntValue("use_released", 0)
 
