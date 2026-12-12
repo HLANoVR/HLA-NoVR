@@ -849,6 +849,51 @@ if GlobalSys:CommandLineCheck("-novr") then
         SendToConsole("ent_fire relay_advisor_dead Trigger")
     end, "", 0)
 
+    local function interactWithHotelControlRoom(player)
+        -- Older NoVR pickups may have removed the gun without telling the map.
+        local eye = player:EyePosition()
+        local trace = {
+            startpos = eye,
+            endpos = eye + RotatePosition(Vector(0,0,0), player:GetAngles(), Vector(72,0,0)),
+            ignore = player, mask = -1
+        }
+        TraceLine(trace)
+        local target = trace.enthit
+        if not IsValidEntity(target) then return false end
+        local name = target:GetName()
+        local prefix = name:match("^(.*)controlroom_table_blockbrush$") or
+            name:match("^(.*)controlroom_table$") or name:match("^(.*)controlroom_guncrate$")
+        if not prefix then return false end
+
+        local block = Entities:FindByName(nil, prefix .. "controlroom_table_blockbrush")
+        local tray = Entities:FindByName(nil, prefix .. "rapidfire_crate_ammogone_trigger")
+        local relay = Entities:FindByName(nil, prefix .. "rapidfiregun1_pickup_relay")
+        if not tray or not relay or
+            Entities:FindByName(nil, prefix .. "rapidfiregun1") then return false end
+        for _, clip in ipairs(Entities:FindAllByClassnameWithin("item_hlvr_clip_rapidfire", tray:GetCenter(), 18)) do
+            if clip:GetName() == prefix .. "controlroom_smg_clips" then return false end
+        end
+
+        if block then
+            DoEntFireByInstanceHandle(relay, "Trigger", "", 0, player, player)
+            return true
+        end
+
+        local direction = player:EyeAngles():Forward()
+        local push = Vector(direction.x, direction.y, 0):Normalized() * 180 + Vector(0, 0, 35)
+        local moved = false
+        for _, suffix in ipairs({"controlroom_table", "controlroom_guncrate"}) do
+            local prop = Entities:FindByName(nil, prefix .. suffix)
+            if prop and prop:GetClassname() == "prop_physics" and not prop:GetMoveParent() and
+                VectorDistanceSq(prop:GetCenter(), target:GetCenter()) <= 48 * 48 then
+                prop:EnableMotion()
+                prop:ApplyAbsVelocityImpulse(push)
+                moved = true
+            end
+        end
+        return moved
+    end
+
     Convars:RegisterCommand("shootvortenergy", function()
         local player = Entities:GetLocalPlayer()
         local startVector = player:EyePosition()
@@ -877,6 +922,8 @@ if GlobalSys:CommandLineCheck("-novr") then
 
     Convars:RegisterCommand("useextra", function()
         local player = Entities:GetLocalPlayer()
+        if GetMapName() == "a3_hotel_interior_rooftop" and player and player:GetHealth() > 0
+            and interactWithHotelControlRoom(player) then return end
 
         player:Attribute_SetIntValue("used_gravity_gloves", 0)
         player:Attribute_SetIntValue("use_released", 0)
