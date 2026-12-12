@@ -2544,7 +2544,7 @@ if GlobalSys:CommandLineCheck("-novr") then
                 if push_direction == nil then
                     ent:SetVelocity(Vector(ent:GetForwardVector().x, ent:GetForwardVector().y, 0):Normalized() * 150)
                 else
-                    ent:SetVelocity(Vector(push_direction.z, push_direction.y, push_direction.z) * 150)
+                    ent:SetVelocity(push_direction * 150)
                 end
                 SendToConsole("+iv_duck;-iv_duck")
                 ent:Attribute_SetIntValue("disable_unstuck", 0)
