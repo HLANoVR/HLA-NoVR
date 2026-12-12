@@ -1837,20 +1837,17 @@ if GlobalSys:CommandLineCheck("-novr") then
                             DoEntFireByInstanceHandle(ent, "AddOutput", "OnTrigger>bullet_trigger>Kill>>0>1", 0, nil, nil)
                         end
                     elseif GetMapName() == "a2_train_yard" then
-                        ent = Entities:FindByName(nil, "train_arrival_trigger")
-                        ent:RedirectOutput("OnTrigger", "EnableTrainLeverReleaseDialogue", ent)
-
-                        ent = Entities:FindByName(nil, "relay_train_will_crash")
-                        ent:RedirectOutput("OnTrigger", "DisableTrainLever", ent)
-
-                        ent = Entities:FindByName(nil, "mission_fail_relay")
-                        ent:RedirectOutput("OnTrigger", "FailMission", ent)
-
-                        ent = Entities:FindByName(nil, "trainwreck_endfade_relay")
-                        ent:RedirectOutput("OnTrigger", "TeleportAfterTrainCrash", ent)
-
-                        ent = Entities:FindByName(nil, "eli_rescue_3")
-                        ent:RedirectOutput("OnCompletion", "ReachForEli", ent)
+                        -- One-shot entities may be gone in a post-crash save.
+                        -- Keep restoring other events and the player's input bindings.
+                        local function redirectTrainOutput(name, output, callback)
+                            local target = Entities:FindByName(nil, name)
+                            if target then target:RedirectOutput(output, callback, target) end
+                        end
+                        redirectTrainOutput("train_arrival_trigger", "OnTrigger", "EnableTrainLeverReleaseDialogue")
+                        redirectTrainOutput("relay_train_will_crash", "OnTrigger", "DisableTrainLever")
+                        redirectTrainOutput("mission_fail_relay", "OnTrigger", "FailMission")
+                        redirectTrainOutput("trainwreck_endfade_relay", "OnTrigger", "TeleportAfterTrainCrash")
+                        redirectTrainOutput("eli_rescue_3", "OnCompletion", "ReachForEli")
 
                         if not loading_save_file then
                             -- Default Junction Rotations
