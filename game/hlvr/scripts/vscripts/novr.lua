@@ -428,6 +428,14 @@ if GlobalSys:CommandLineCheck("-novr") then
         SendToConsole("save manual;snd_sos_start_soundevent Instructor.StartLesson;ent_fire text_quicksave showmessage")
     end, "", 0)
 
+    Convars:RegisterCommand("mouse_invert_x", function(name, value)
+        if value == "true" or value == "1" then
+            SendToConsole("bind MOUSE_X !iv_yaw")
+        else
+            SendToConsole("bind MOUSE_X iv_yaw")
+        end
+    end, "", 0)
+
     Convars:RegisterCommand("mouse_invert_y", function(name, value)
         if value == "true" or value == "1" then
             SendToConsole("bind MOUSE_Y !iv_pitch")
@@ -2285,6 +2293,7 @@ if GlobalSys:CommandLineCheck("-novr") then
             end
         end
 
+        SendToConsole("mouse_invert_x " .. tostring(INVERT_MOUSE_X))
         SendToConsole("mouse_invert_y " .. tostring(INVERT_MOUSE_Y))
 
         SendToConsole("bind " .. CONSOLE .. " +toggleconsole")
