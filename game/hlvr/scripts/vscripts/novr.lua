@@ -2287,7 +2287,9 @@ if GlobalSys:CommandLineCheck("-novr") then
 
         SendToConsole("mouse_invert_y " .. tostring(INVERT_MOUSE_Y))
 
-        SendToConsole("bind " .. CONSOLE .. " +toggleconsole")
+        if type(CONSOLE) == "string" and CONSOLE:find("%S") then
+            SendToConsole("bind " .. CONSOLE .. " +toggleconsole")
+        end
     end, nil)
 
     -- Rebind the keys to avoid game crash after player died
@@ -2303,7 +2305,9 @@ if GlobalSys:CommandLineCheck("-novr") then
         SendToConsole("bind ".. MOVE_LEFT        .." ".. keyBind)
         SendToConsole("bind ".. MOVE_RIGHT       .." ".. keyBind)
         SendToConsole("bind ".. JUMP             .." ".. keyBind)
-        SendToConsole("bind ".. CONSOLE          .." ".. keyBind)
+        if type(CONSOLE) == "string" and CONSOLE:find("%S") then
+            SendToConsole("bind ".. CONSOLE          .." ".. keyBind)
+        end
         SendToConsole("bind ".. CROUCH           .." ".. keyBind)
         SendToConsole("bind ".. SPRINT           .." ".. keyBind)
         SendToConsole("bind ".. INTERACT         .." ".. keyBind)
