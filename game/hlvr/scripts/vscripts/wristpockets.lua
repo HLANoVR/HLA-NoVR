@@ -426,6 +426,12 @@ Convars:RegisterCommand("wristpockets_dropitem", function()
                 local model = traceTable.enthit:GetModelName()
                 if model == "models/props_combine/combine_battery/combine_battery_post.vmdl" or model == "models/props_combine/health_charger/combine_health_charger_guage.vmdl" then
                     print("[WristPockets] Tried to insert item.")
+                    local wanted = model == "models/props_combine/combine_battery/combine_battery_post.vmdl" and 3 or 5
+                    local match = GetPocketSlotToUse(slot1ItemId, slot2ItemId, wanted)
+                    if match ~= 0 then
+                        pocketSlotId = match
+                        itemTypeId = wanted
+                    end
                     traceTable.pos = traceTable.pos - (traceTable.pos - player:EyePosition()):Normalized() * 5
                 else
                     SendToConsole("snd_sos_start_soundevent PlayerTeleport.Fail")
@@ -440,12 +446,14 @@ Convars:RegisterCommand("wristpockets_dropitem", function()
                 -- if entName ~= "" and not Storage:LoadBoolean("pocketslots_slot" .. pocketSlotId .. "_keepacrossmaps") then
                 if entName ~= "" and keepItemInstance then
                     ent = Entities:FindByName(nil, entName)
+                    if not IsValidEntity(ent) then return end
                     ent:EnableMotion() -- put item back from void, solution by FrostEpex
                     ent:SetOrigin(traceTable.pos)
                     ent:SetAngles(0,player_ang.y,0)
                     ent:ApplyAbsVelocityImpulse(-GetPhysVelocity(ent))
                 else
                     ent = SpawnEntityFromTableSynchronous(itemsClasses[itemTypeId], { ["origin"]= traceTable.pos.x .. " " .. traceTable.pos.y .. " " .. traceTable.pos.z, ["angles"]= player_ang, ["targetname"]= Storage:LoadString("pocketslots_slot" .. pocketSlotId .. "_objname"), ["model"]= Storage:LoadString("pocketslots_slot" .. pocketSlotId .. "_objmodel") })
+                    if not IsValidEntity(ent) then return end
                     -- special treatment for the materials of keycards in chapter 4
                     if entName == "control_door_2_key_prop" or entName == "control_door_1_key_prop" then
                         local MaterialGroupHash = Storage:LoadString("pocketslots_slot" .. pocketSlotId .. "_materialgrouphash")
@@ -472,6 +480,7 @@ Convars:RegisterCommand("wristpockets_dropitem", function()
                 DoEntFireByInstanceHandle(ent, "Use", "", 0, player, player) -- pickup quest item
             else -- generic object
                 ent = SpawnEntityFromTableSynchronous(itemsClasses[itemTypeId], {["origin"]= traceTable.pos.x .. " " .. traceTable.pos.y .. " " .. traceTable.pos.z, ["angles"]= player_ang })
+                if not IsValidEntity(ent) then return end
             end
 
             player:Attribute_SetIntValue("pocketslots_slot" .. pocketSlotId .. "" , 0)
