@@ -2581,14 +2581,36 @@ if GlobalSys:CommandLineCheck("-novr") then
         SendToConsole("ent_fire @relay_installcrank Trigger")
     end
 
+    -- Keep stock messages for default keys and as a fallback if spawning fails.
+    local function tutorialHintText(text)
+        local hint = SpawnEntityFromTableSynchronous("game_text", {
+            spawnflags = "1", channel = 5, x = -1, y = 0.60, effect = 0,
+            color = "230 230 230", fadein = 0.1, fadeout = 0.3, holdtime = 5
+        })
+        if not hint then return false end
+        DoEntFireByInstanceHandle(hint, "SetText", text, 0, nil, nil)
+        DoEntFireByInstanceHandle(hint, "Display", "", 0.05, nil, nil)
+        DoEntFireByInstanceHandle(hint, "Kill", "", 6, nil, nil)
+        return true
+    end
+
+    local function tutorialHint(key, defaultKey, label)
+        if not key or key == "" or string.upper(key) == defaultKey then return false end
+        return tutorialHintText("[" .. string.upper(key) .. "] " .. label)
+    end
+
     function ShowInteractTutorial()
-        local ent = SpawnEntityFromTableSynchronous("env_message", {["message"]="INTERACT"})
-        DoEntFireByInstanceHandle(ent, "ShowMessage", "", 0, nil, nil)
+        if not tutorialHint(INTERACT, "E", "Interact") then
+            local ent = SpawnEntityFromTableSynchronous("env_message", {["message"]="INTERACT"})
+            if ent then DoEntFireByInstanceHandle(ent, "ShowMessage", "", 0, nil, nil) end
+        end
         SendToConsole("snd_sos_start_soundevent Instructor.StartLesson")
     end
 
     function ShowLadderTutorial()
-        SendToConsole("ent_fire text_ladder ShowMessage")
+        if not tutorialHint(INTERACT, "E", "Climb Ladder") then
+            SendToConsole("ent_fire text_ladder ShowMessage")
+        end
         SendToConsole("snd_sos_start_soundevent Instructor.StartLesson")
     end
 
@@ -2601,24 +2623,32 @@ if GlobalSys:CommandLineCheck("-novr") then
     end
 
     function ShowSprintTutorial()
-        SendToConsole("ent_fire text_sprint ShowMessage")
+        if not tutorialHint(SPRINT, "SHIFT", "Sprint") then
+            SendToConsole("ent_fire text_sprint ShowMessage")
+        end
         SendToConsole("snd_sos_start_soundevent Instructor.StartLesson")
     end
 
     function ShowCrouchTutorial()
-        SendToConsole("ent_fire text_crouch ShowMessage")
+        if not tutorialHint(CROUCH, "CTRL", "Crouch") then
+            SendToConsole("ent_fire text_crouch ShowMessage")
+        end
         SendToConsole("snd_sos_start_soundevent Instructor.StartLesson")
     end
 
     function ShowPickUpTutorial()
-        SendToConsole("ent_fire text_pick_up ShowMessage")
+        if not tutorialHint(INTERACT, "E", "Pick Up/Drop Object") then
+            SendToConsole("ent_fire text_pick_up ShowMessage")
+        end
         SendToConsole("snd_sos_start_soundevent Instructor.StartLesson")
     end
 
     function ShowGravityGlovesTutorial()
         local player = Entities:GetLocalPlayer()
         player:SetThink(function()
-            SendToConsole("ent_fire text_gg ShowMessage")
+            if not tutorialHint(INTERACT, "E", "Grab Objects From a Distance") then
+                SendToConsole("ent_fire text_gg ShowMessage")
+            end
             SendToConsole("snd_sos_start_soundevent Instructor.StartLesson")
             return 10
         end, "GGTutorial", 0)
@@ -2647,7 +2677,9 @@ if GlobalSys:CommandLineCheck("-novr") then
     function ShowBreakBoardsTutorial()
         local player = Entities:GetLocalPlayer()
         if player:Attribute_GetIntValue("break_boards_tutorial_shown", 0) == 0 then
-            SendToConsole("ent_fire text_break_boards ShowMessage")
+            if not tutorialHint(INTERACT, "E", "Break Wooden Boards") then
+                SendToConsole("ent_fire text_break_boards ShowMessage")
+            end
             SendToConsole("snd_sos_start_soundevent Instructor.StartLesson")
         end
     end
@@ -2656,20 +2688,28 @@ if GlobalSys:CommandLineCheck("-novr") then
         local player = Entities:GetLocalPlayer()
         if player:Attribute_GetIntValue("hold_interact_tutorial_shown", 0) == 0 then
             player:Attribute_SetIntValue("hold_interact_tutorial_shown", 1)
-            SendToConsole("ent_fire text_holdinteract ShowMessage")
+            if not tutorialHint(INTERACT, "E", "Hold and move the view up/down to rotate tanks") then
+                SendToConsole("ent_fire text_holdinteract ShowMessage")
+            end
             SendToConsole("snd_sos_start_soundevent Instructor.StartLesson")
         end
     end
 
     function ShowCoverMouthTutorial()
         if Entities:GetLocalPlayer():Attribute_GetIntValue("covering_mouth", 0) == 0 then
-            SendToConsole("ent_fire text_covermouth ShowMessage")
+            if not tutorialHint(COVER_MOUTH, "H", "Hold to Cover Mouth") then
+                SendToConsole("ent_fire text_covermouth ShowMessage")
+            end
             SendToConsole("snd_sos_start_soundevent Instructor.StartLesson")
         end
     end
 
     function ShowQuickSaveTutorial()
-        SendToConsole("ent_fire text_quicksave_tutorial ShowMessage")
+        local save, loadKey, menu = string.upper(QUICK_SAVE), string.upper(QUICK_LOAD), string.upper(MAIN_MENU)
+        if (save == "F5" and loadKey == "F9" and menu == "M")
+            or not tutorialHintText(string.format("[%s] Save, [%s] Load, [%s] Main Menu", save, loadKey, menu)) then
+            SendToConsole("ent_fire text_quicksave_tutorial ShowMessage")
+        end
         SendToConsole("snd_sos_start_soundevent Instructor.StartLesson")
     end
 
