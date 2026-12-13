@@ -2582,18 +2582,21 @@ if GlobalSys:CommandLineCheck("-novr") then
     end
 
     -- Keep stock messages for default keys and as a fallback if spawning fails.
-    local function tutorialHint(key, defaultKey, label)
-        if not key or key == "" or string.upper(key) == defaultKey then return false end
+    local function tutorialHintText(text)
         local hint = SpawnEntityFromTableSynchronous("game_text", {
             spawnflags = "1", channel = 5, x = -1, y = 0.60, effect = 0,
             color = "230 230 230", fadein = 0.1, fadeout = 0.3, holdtime = 5
         })
         if not hint then return false end
-        local text = "[" .. string.upper(key) .. "] " .. label
         DoEntFireByInstanceHandle(hint, "SetText", text, 0, nil, nil)
         DoEntFireByInstanceHandle(hint, "Display", "", 0.05, nil, nil)
         DoEntFireByInstanceHandle(hint, "Kill", "", 6, nil, nil)
         return true
+    end
+
+    local function tutorialHint(key, defaultKey, label)
+        if not key or key == "" or string.upper(key) == defaultKey then return false end
+        return tutorialHintText("[" .. string.upper(key) .. "] " .. label)
     end
 
     function ShowInteractTutorial()
@@ -2702,7 +2705,11 @@ if GlobalSys:CommandLineCheck("-novr") then
     end
 
     function ShowQuickSaveTutorial()
-        SendToConsole("ent_fire text_quicksave_tutorial ShowMessage")
+        local save, loadKey, menu = string.upper(QUICK_SAVE), string.upper(QUICK_LOAD), string.upper(MAIN_MENU)
+        if (save == "F5" and loadKey == "F9" and menu == "M")
+            or not tutorialHintText(string.format("[%s] Save, [%s] Load, [%s] Main Menu", save, loadKey, menu)) then
+            SendToConsole("ent_fire text_quicksave_tutorial ShowMessage")
+        end
         SendToConsole("snd_sos_start_soundevent Instructor.StartLesson")
     end
 
