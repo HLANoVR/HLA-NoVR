@@ -337,7 +337,12 @@ elseif (name == "barricade_door_hook" and player:Attribute_GetIntValue("locked_j
 end
 
 if vlua.find(model, "doorhandle") then
-    local door = Entities:FindByClassnameNearest("prop_door_rotating_physics", thisEntity:GetOrigin(), 60)
+    -- A nearby door's hinge can be closer to the handle than its own hinge.
+    local door = thisEntity:GetMoveParent()
+    if not IsValidEntity(door) or door:GetClassname() ~= "prop_door_rotating_physics" then
+        door = Entities:FindByClassnameNearest("prop_door_rotating_physics", thisEntity:GetOrigin(), 60)
+    end
+    if not IsValidEntity(door) then return end
     DoEntFireByInstanceHandle(door, "Use", "", 0, player, player)
 
     local clip = Entities:FindByClassnameNearest("func_brush", door:GetAbsOrigin(), 1)
