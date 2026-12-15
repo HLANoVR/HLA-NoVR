@@ -1170,7 +1170,7 @@ if GlobalSys:CommandLineCheck("-novr") then
             end
             SendToConsole("bind " .. PRIMARY_ATTACK .. " +use")
             SendToConsole("bind " .. CROUCH .. " \"\"")
-            SendToConsole("bind PAUSE main_menu_exec")
+            SendToConsole(DEFAULT_MENU and "bind PAUSE pause" or "bind PAUSE main_menu_exec")
             if not loading_save_file then
                 SendToConsole("ent_fire player_speedmod ModifySpeed 0")
                 SendToConsole("setpos 0 -6154 6.473839")
@@ -1203,7 +1203,7 @@ if GlobalSys:CommandLineCheck("-novr") then
         else
             SendToConsole("binddefaults")
             SendToConsole("unbind TAB")
-            SendToConsole("bind PAUSE main_menu_exec")
+            SendToConsole(DEFAULT_MENU and "bind PAUSE pause" or "bind PAUSE main_menu_exec")
             print("[GameMenu] pause_menu_mode")
             Entities:GetLocalPlayer():SetThink(function()
                 SendToConsole("gameui_allowescape;gameui_preventescapetoshow;gameui_hide")
