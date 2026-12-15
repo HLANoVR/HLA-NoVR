@@ -102,6 +102,16 @@ if GlobalSys:CommandLineCheck("-novr") then
     end
 
     changelevel_ev = ListenToGameEvent('change_level_activated', function(info)
+        if GetMapName() == "a4_c17_water_tower" then
+            local function retireCablePart(name, class)
+                local part = Entities:FindByName(nil, name)
+                if IsValidEntity(part) and part:GetClassname() == class then
+                    part:Kill()
+                end
+            end
+            retireCablePart("lift_button_box_cable", "info_particle_system")
+            retireCablePart("lift_button_box_cable_target", "info_particle_target")
+        end
         SendToConsole("r_drawvgui 0")
     end, nil)
 
