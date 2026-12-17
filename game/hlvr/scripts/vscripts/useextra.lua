@@ -294,7 +294,17 @@ if not vlua.find(model, "doorhandle") and name ~= "russell_entry_window" and nam
         end
     end, "AnimateCompletionValue", 0)
 elseif (name == "barricade_door_hook" and player:Attribute_GetIntValue("locked_jeff_in_freezer", 0) == 0) or (name == "589_panel_switch" and Entities:FindByName(nil, "589_path_11"):Attribute_GetIntValue("toner_path_powered", 0) == 1) or name == "5628_2901_barricade_door_hook" or name == "tc_door_control" or (vlua.find(name, "elev_anim_door") and thisEntity:Attribute_GetIntValue("toggle", 0) == 0 and thisEntity:GetVelocity() == Vector(0, 0, 0)) then
-    if thisEntity:Attribute_GetIntValue("used", 0) == 1 then
+    if map == "a3_distillery" and name == "tc_door_control" then
+        -- Retry ignored requests, including saves made with the old used flag.
+        -- GetContext can still return a timed flag after expiry and reload.
+        local doors = Entities:FindByName(nil, "compactor_doors")
+        local sequence = doors and doors:GetSequence()
+        if sequence == "door_close_anim" or sequence == "door_close_anim_idle" then return end
+        local now = math.floor(Time() * 1000)
+        local last = thisEntity:Attribute_GetIntValue("novr_compactor_request_ms", -1)
+        if last >= 0 and now >= last and now - last < 3000 then return end
+        thisEntity:Attribute_SetIntValue("novr_compactor_request_ms", now)
+    elseif thisEntity:Attribute_GetIntValue("used", 0) == 1 then
         if name == "barricade_door_hook" then
             thisEntity:StopThink("AnimateCompletionValue")
             thisEntity:Attribute_SetIntValue("used", 0)
