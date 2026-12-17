@@ -878,6 +878,18 @@ if GlobalSys:CommandLineCheck("-novr") then
     Convars:RegisterCommand("useextra", function()
         local player = Entities:GetLocalPlayer()
 
+        -- Use the map's own credits transition, including its post-credits sequence.
+        if GetMapName() == "a5_ending" and IsValidEntity(Entities:FindByName(nil, "credits_panel_middle")) then
+            local skip = Entities:FindByName(nil, "@relay_credits_skip")
+            if IsValidEntity(skip) and skip:GetClassname() == "logic_relay" then
+                if skip:Attribute_GetIntValue("novr_skip_requested", 0) == 0 then
+                    skip:Attribute_SetIntValue("novr_skip_requested", 1)
+                    DoEntFireByInstanceHandle(skip, "Trigger", "", 0, player, player)
+                end
+                return
+            end
+        end
+
         player:Attribute_SetIntValue("used_gravity_gloves", 0)
         player:Attribute_SetIntValue("use_released", 0)
 
