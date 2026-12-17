@@ -1469,7 +1469,7 @@ elseif class == "item_hlvr_clip_energygun" or class == "item_hlvr_clip_generic_p
     end
     StartSoundEventFromPosition("Inventory.DepositItem", player:EyePosition())
     local viewmodel = Entities:FindByClassname(nil, "viewmodel")
-    viewmodel:RemoveEffects(32)
+    if viewmodel then viewmodel:RemoveEffects(32) end
     thisEntity:Kill()
 elseif class == "item_hlvr_clip_energygun_multiple" or class == "item_hlvr_clip_generic_pistol_multiple" then
     if thisEntity:Attribute_GetIntValue("used", 0) == 1 then
@@ -1479,28 +1479,28 @@ elseif class == "item_hlvr_clip_energygun_multiple" or class == "item_hlvr_clip_
     SendToConsole("hlvr_addresources 40 0 0 0")
     StartSoundEventFromPosition("Inventory.DepositItem", player:EyePosition())
     local viewmodel = Entities:FindByClassname(nil, "viewmodel")
-    viewmodel:RemoveEffects(32)
+    if viewmodel then viewmodel:RemoveEffects(32) end
     thisEntity:Kill()
 elseif class == "item_hlvr_clip_shotgun_multiple" then
     FireGameEvent("item_pickup", item_pickup_params)
     SendToConsole("hlvr_addresources 0 0 4 0")
     StartSoundEventFromPosition("Inventory.DepositItem", player:EyePosition())
     local viewmodel = Entities:FindByClassname(nil, "viewmodel")
-    viewmodel:RemoveEffects(32)
+    if viewmodel then viewmodel:RemoveEffects(32) end
     thisEntity:Kill()
 elseif class == "item_hlvr_clip_shotgun_single" then
     FireGameEvent("item_pickup", item_pickup_params)
     SendToConsole("hlvr_addresources 0 0 1 0")
     StartSoundEventFromPosition("Inventory.DepositItem", player:EyePosition())
     local viewmodel = Entities:FindByClassname(nil, "viewmodel")
-    viewmodel:RemoveEffects(32)
+    if viewmodel then viewmodel:RemoveEffects(32) end
     thisEntity:Kill()
 elseif class == "item_hlvr_clip_rapidfire" then
     FireGameEvent("item_pickup", item_pickup_params)
     SendToConsole("hlvr_addresources 0 30 0 0")
     StartSoundEventFromPosition("Inventory.DepositItem", player:EyePosition())
     local viewmodel = Entities:FindByClassname(nil, "viewmodel")
-    viewmodel:RemoveEffects(32)
+    if viewmodel then viewmodel:RemoveEffects(32) end
     thisEntity:Kill()
 elseif class == "item_hlvr_grenade_xen" then
     if player:Attribute_GetIntValue("grenade_tutorial_shown", 0) <= 1 then
@@ -1518,7 +1518,7 @@ elseif class == "item_hlvr_grenade_xen" then
         StartSoundEventFromPosition("Inventory.DepositItem", player:EyePosition())
 
         local viewmodel = Entities:FindByClassname(nil, "viewmodel")
-        viewmodel:RemoveEffects(32)
+        if viewmodel then viewmodel:RemoveEffects(32) end
         thisEntity:Kill()
     end
 elseif class == "item_hlvr_grenade_frag" then
@@ -1544,7 +1544,7 @@ elseif class == "item_hlvr_grenade_frag" then
             StartSoundEventFromPosition("Inventory.DepositItem", player:EyePosition())
             --SendToConsole("give weapon_frag")
             local viewmodel = Entities:FindByClassname(nil, "viewmodel")
-            viewmodel:RemoveEffects(32)
+            if viewmodel then viewmodel:RemoveEffects(32) end
             thisEntity:Kill()
         end
     end
