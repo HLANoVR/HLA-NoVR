@@ -816,20 +816,30 @@ if GlobalSys:CommandLineCheck("-novr") then
                 if player:Attribute_GetIntValue("pistol_upgrade_burstfire", 0) == 1 then
                     SendToConsole("sk_plr_dmg_pistol 9")
                     SendToConsole("+attack")
-                    Entities:GetLocalPlayer():SetThink(function()
-                        SendToConsole("-attack")
-                    end, "StopAttack", 0.02)
-                    Entities:GetLocalPlayer():SetThink(function()
+                    -- A queued burst must not fire the next weapon or release its trigger.
+                    local cancelled, firing = false, true
+                    local function startShot()
+                        local current = Entities:FindByClassname(nil, "viewmodel")
+                        if cancelled or player:GetHealth() <= 0 or not current
+                            or not string.match(current:GetModelName(), "v_pistol") then
+                            cancelled = true
+                            return
+                        end
+                        firing = true
                         SendToConsole("+attack")
-                    end, "StartAttack2", 0.14)
-                    Entities:GetLocalPlayer():SetThink(function()
-                        SendToConsole("-attack")
-                    end, "StopAttack2", 0.16)
-                    Entities:GetLocalPlayer():SetThink(function()
-                        SendToConsole("+attack")
-                    end, "StartAttack3", 0.28)
-                    Entities:GetLocalPlayer():SetThink(function()
-                        SendToConsole("-attack")
+                    end
+                    local function stopShot()
+                        if firing then
+                            firing = false
+                            SendToConsole("-attack")
+                        end
+                    end
+                    player:SetThink(stopShot, "StopAttack", 0.02)
+                    player:SetThink(startShot, "StartAttack2", 0.14)
+                    player:SetThink(stopShot, "StopAttack2", 0.16)
+                    player:SetThink(startShot, "StartAttack3", 0.28)
+                    player:SetThink(function()
+                        stopShot()
                         SendToConsole("sk_plr_dmg_pistol 7")
                     end, "StopAttack3", 0.3)
                 end
