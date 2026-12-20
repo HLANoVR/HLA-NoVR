@@ -194,6 +194,16 @@ if GlobalSys:CommandLineCheck("-novr") then
             TraceLine(traceTable)
 
             if traceTable.hit then
+                -- Street mines can lack a hacking plug. Require a direct multitool hit.
+                local mine = traceTable.enthit
+                if GetMapName() == "a3_hotel_street" and mine and mine:GetClassname() == "item_hlvr_weapon_tripmine" then
+                    if mine:Attribute_GetIntValue("novr_disarmed", 0) == 0 then
+                        DoEntFireByInstanceHandle(mine, "DeactivateMine", "", 0, player, player)
+                        mine:Attribute_SetIntValue("novr_disarmed", 1)
+                    end
+                    return
+                end
+
                 local ent = Entities:FindByClassnameNearest("info_hlvr_toner_junction", traceTable.pos, 10)
                 if ent then
                     DoEntFireByInstanceHandle(ent, "RunScriptFile", "multitool", 0, nil, nil)
@@ -1947,6 +1957,18 @@ if GlobalSys:CommandLineCheck("-novr") then
                         end
 
                         SendToConsole("ent_fire item_hlvr_weapon_tripmine OnHackSuccessAnimationComplete")
+                        -- DeactivateMine can leave a visible beam after a save is loaded.
+                        -- Retire only mines already disarmed with the multitool.
+                        if loading_save_file then
+                            local mine = Entities:FindByClassname(nil, "item_hlvr_weapon_tripmine")
+                            while mine do
+                                local nextMine = Entities:FindByClassname(mine, "item_hlvr_weapon_tripmine")
+                                if mine:Attribute_GetIntValue("novr_disarmed", 0) == 1 then
+                                    mine:Kill()
+                                end
+                                mine = nextMine
+                            end
+                        end
 
                         ent = Entities:FindByClassnameNearest("item_hlvr_weapon_tripmine", Vector(775, 1677, 248), 10)
                         if ent then
@@ -2496,7 +2518,7 @@ if GlobalSys:CommandLineCheck("-novr") then
 
     function ExplodeFirstDoorMine()
         local ent = Entities:FindByClassnameNearest("item_hlvr_weapon_tripmine", Vector(606, 1640, 410), 10)
-        if ent then
+        if ent and ent:Attribute_GetIntValue("novr_disarmed", 0) == 0 then
             ent:FireOutput("OnExplode", nil, nil, nil, 0)
         end
     end
