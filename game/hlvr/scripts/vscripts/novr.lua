@@ -2659,7 +2659,11 @@ if GlobalSys:CommandLineCheck("-novr") then
         SendToConsole("ent_fire 15493_hint_mantle_delay Disable")
         SendToConsole("ent_fire 13987_hint_mantle_delay Disable")
         SendToConsole("ent_fire 2861_4065_hint_mantle_delay Disable")
-        SendToConsole("ent_fire text_crouchjump ShowMessage")
+        local jump, crouch = string.upper(JUMP or ""), string.upper(CROUCH or "")
+        if jump == "" or crouch == "" or (jump == "SPACE" and crouch == "CTRL")
+            or not tutorialHintText(string.format("[%s] Jump, then [%s] Crouch in midair", jump, crouch)) then
+            SendToConsole("ent_fire text_crouchjump ShowMessage")
+        end
         SendToConsole("snd_sos_start_soundevent Instructor.StartLesson")
     end
 
